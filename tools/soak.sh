@@ -1,12 +1,16 @@
 #!/bin/bash
-# Soak test of the chronos server: memory per connection, and no growth under churn.
+# Soak test of a server: memory per connection, and no growth under churn.
 #
-#   tools/soak.sh [--tls]
+#   tools/soak.sh [--tls] [--blocking]
 #
+# The server is the chronos one, or with --blocking the blocking one (build
+# tools/blockserver.nim with -d:release, BLOCKSERVER=path, default /tmp/blockserver).
+# The clients are always tools/asyncload.nim.
 # Build tools/asyncload.nim with -d:release first (ASYNCLOAD=path, default
 # /tmp/asyncload). Environment:
 #   HOLD_CONNS     connections held open in phase 1          (default 1000)
-#   BUDGET_KIB     allowed server RSS per held connection    (default 34 plain, 96 with TLS)
+#   BUDGET_KIB     allowed server RSS per held connection    (default 34 plain, 96 with TLS;
+#                                              --blocking: 290 and 340)
 #   CHURN_WORKERS  concurrent dial/call/close loops          (default 20)
 #   CHURN_SECONDS  length of phase 2                         (default 600)
 #   GROWTH_KIB     allowed RSS growth between the second half-point and the end of phase 2 (default 8192)
@@ -14,12 +18,24 @@
 #   OUT            directory for the samples                 (default soak-out)
 # Exit status 1 on a breach; the samples are in $OUT/*.csv.
 set -u
-MODE=""; [ "${1:-}" = "--tls" ] && MODE="tls"
+MODE=""; BLOCKING=""
+for a in "$@"; do
+  case $a in
+    --tls) MODE="tls" ;;
+    --blocking) BLOCKING=1 ;;
+    *) echo "usage: tools/soak.sh [--tls] [--blocking]" >&2; exit 2 ;;
+  esac
+done
 BIN=${ASYNCLOAD:-/tmp/asyncload}
 HOLD_CONNS=${HOLD_CONNS:-1000}
 # Measured on 2026-11-19 (HOLD_CONNS 1000, a development machine and the CI runner alike):
 # 28 KiB plain and 86 KiB with TLS; the budgets leave about 10 KiB of room.
 if [ -n "$MODE" ]; then DEF_BUDGET=96; else DEF_BUDGET=34; fi
+# The blocking server (two threads per connection and one per running call): 237 KiB plain and
+# 282 KiB with TLS on 2026-11-28, a development machine.
+if [ -n "$BLOCKING" ]; then
+  if [ -n "$MODE" ]; then DEF_BUDGET=340; else DEF_BUDGET=290; fi
+fi
 BUDGET_KIB=${BUDGET_KIB:-$DEF_BUDGET}
 CHURN_WORKERS=${CHURN_WORKERS:-20}
 CHURN_SECONDS=${CHURN_SECONDS:-600}
@@ -28,14 +44,16 @@ FD_GROWTH=${FD_GROWTH:-20}
 OUT=${OUT:-soak-out}
 PORT=${PORT:-10070}
 mkdir -p "$OUT"
+SERVER=$BIN
+[ -n "$BLOCKING" ] && SERVER=${BLOCKSERVER:-/tmp/blockserver}
 ulimit -n 65536 2>/dev/null || ulimit -n "$(ulimit -Hn)"
 
 rss() { awk '/VmRSS/ {print $2}' /proc/$1/status; }
 fds() { ls /proc/$1/fd | wc -l; }
 fail=0
 
-$BIN server $PORT $MODE > "$OUT/server.log" 2>&1 & SRV=$!
-trap 'kill $SRV $CLI 2>/dev/null' EXIT
+$SERVER server $PORT $MODE > "$OUT/server.log" 2>&1 & SRV=$!
+trap 'kill $SRV ${CLI:-} 2>/dev/null' EXIT
 sleep 1
 kill -0 $SRV 2>/dev/null || { echo "server did not start"; cat "$OUT/server.log"; exit 1; }
 base=$(rss $SRV)

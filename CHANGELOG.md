@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Added
+- The soak test (`tools/soak.sh --blocking`, `tools/blockserver.nim`) covers the blocking server too, and the weekly run does both. Run on 2026-11-28 for 120 s of churn only, plain and TLS, on one x86-64 host: 237 and 282 KiB for each of 1000 held connections, 225,542 and 23,640 connections opened and closed, no threshold breached. A long run of the blocking server: not run yet.
+- CI on arm64 runs the tests under AddressSanitizer on every pull request and under ThreadSanitizer every night.
+
 ## 0.9.0 — 2026-11-28
 
 ### Fixed

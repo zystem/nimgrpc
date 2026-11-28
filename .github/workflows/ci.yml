@@ -33,6 +33,9 @@ jobs:
           - mode: plain
             nim: "2.4.0"
             runner: ubuntu-24.04-arm
+          - mode: asan
+            nim: "2.4.0"
+            runner: ubuntu-24.04-arm
         exclude:
           - mode: coverage          # one Nim version is enough for the coverage figure
             nim: "2.2.14"
@@ -82,6 +85,13 @@ jobs:
       - name: Style and warnings (nimble lint)
         if: matrix.mode == 'plain'
         run: nimble lint
+      - name: Size of the stripped example (docs/static-build.md)
+        if: matrix.mode == 'plain' && matrix.nim == '2.4.0'
+        run: |
+          nim c -d:release --opt:size --passL:-s --hints:off -p:src -p:tests/gen \
+            -o:/tmp/static_client examples/static_client.nim
+          { echo "static_client, $(uname -m): $(stat -c %s /tmp/static_client) bytes"
+            ldd /tmp/static_client | awk '{print "  " $1}'; } | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Run all test files
         run: |
           case "${{ matrix.mode }}" in
