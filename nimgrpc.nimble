@@ -20,8 +20,10 @@ const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
 
 proc runAll(flags, tag: string) =
   # A separate nimcache per flag set: Nim reuses C objects across --passC changes.
+  # NIMGRPC_FLAGS adds compiler flags, as for lint (CI uses it to pick clang).
   for t in tests:
-    exec "nim c -r --hints:off --nimcache:nimcache/" & tag & " " & flags & " " & t
+    exec "nim c -r --hints:off --nimcache:nimcache/" & tag & " " & flags & " " &
+         getEnv("NIMGRPC_FLAGS") & " " & t
 
 task test, "Run the unit tests":
   runAll("", "plain")

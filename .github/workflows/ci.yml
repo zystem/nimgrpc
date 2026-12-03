@@ -92,6 +92,22 @@ jobs:
             -o:/tmp/static_client examples/static_client.nim
           { echo "static_client, $(uname -m): $(stat -c %s /tmp/static_client) bytes"
             ldd /tmp/static_client | awk '{print "  " $1}'; } | tee -a "$GITHUB_STEP_SUMMARY"
+      # gcc's AddressSanitizer goes quiet about stack-use-after-return on the arm64 runner and
+      # gets very slow (tools/check-uar.sh says what was measured): that job uses clang
+      - name: clang for AddressSanitizer on arm64
+        if: matrix.mode == 'asan' && runner.arch == 'ARM64'
+        run: |
+          sudo apt-get install -y --no-install-recommends clang-18 libclang-rt-18-dev llvm-18
+          flags="--cc:clang"
+          for k in clang arm64.linux.clang; do
+            flags="$flags --$k.exe:clang-18 --$k.linkerexe:clang-18"
+          done
+          { echo "NIMGRPC_FLAGS=$flags"
+            echo "ASAN_CC=clang-18"
+            echo "ASAN_SYMBOLIZER_PATH=/usr/bin/llvm-symbolizer-18"; } >> "$GITHUB_ENV"
+      - name: AddressSanitizer catches a stack-use-after-return
+        if: matrix.mode == 'asan'
+        run: CC="${ASAN_CC:-gcc}" tools/check-uar.sh
       - name: Run all test files
         run: |
           case "${{ matrix.mode }}" in

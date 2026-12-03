@@ -24,7 +24,7 @@ the second number and a fix the third ([releasing.md](releasing.md)).
 | bearssl (nimble) | 0.3.1 ✔ or later | 0.3.1 | BearSSL itself is compiled from the package's source |
 | chronos (nimble) | 4.0.4 ✔ or later | 4.4.1 | only for the chronos API |
 | zlib | the system's (`-lz`), or `-d:zlibStatic` | 1.3 (Ubuntu 24.04's package) | |
-| C compiler | gcc | gcc 13.3 | clang: not run |
+| C compiler | gcc | gcc 13.3 | clang 18: the AddressSanitizer run (arm64 in CI; x86-64 by hand on 2026-12-03) |
 | protoc | 3.x or later, only to generate code | 3.21.12 | |
 
 The lowest versions of bearssl and chronos that `nimgrpc.nimble` allows are not run in CI:
@@ -36,7 +36,7 @@ nimble installs the newest.
 |---|---|
 | Linux x86-64, glibc | run: CI (GitHub's `ubuntu-latest`) on every pull request; Linux Mint 22.3, kernel 6.8, on 2026-11-15 |
 | Linux x86-64, musl, static | run by hand, client only ([static-build.md](static-build.md)) |
-| Linux on arm64 | the test suite in CI on every pull request (Ubuntu 24.04, Nim 2.4.0; nim-lang.org has no arm64 binary, CI uses [one built from the release source](https://github.com/zystem/Nim/releases/tag/arm64-nim-2.4.0)); the sanitizers, the soak and the benchmarks: not run |
+| Linux on arm64 | the test suite in CI on every pull request (Ubuntu 24.04, Nim 2.4.0; nim-lang.org has no arm64 binary, CI uses [one built from the release source](https://github.com/zystem/Nim/releases/tag/arm64-nim-2.4.0)); AddressSanitizer on every pull request (built with clang 18), ThreadSanitizer every night (not run yet); the soak and the benchmarks: not run |
 | Linux on other CPUs | not run |
 | macOS, the BSDs | not run |
 | Windows | not run; the blocking adapter uses POSIX calls |

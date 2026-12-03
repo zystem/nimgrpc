@@ -18,6 +18,19 @@ interop protos.
 The static binary has an RSS of 1.1 MiB after its calls, against 2.9 MiB for
 the glibc build. The packed binary runs the same.
 
+## Measured on x86-64 and arm64 (2026-11-28, dynamic)
+
+CI prints the size of `examples/static_client.nim` built with `-d:release --opt:size`,
+stripped (`--passL:-s`), linked to the system's glibc and zlib (not the static musl build
+above; Ubuntu 24.04, Nim 2.4.0):
+
+| CPU | Size |
+|:---|---:|
+| x86-64 | 699,856 bytes |
+| arm64 | 724,072 bytes |
+
+The static musl build on arm64: not run.
+
 ## Recipe
 
 musl, zlib and nghttp2 are built from source once:

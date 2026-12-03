@@ -9,7 +9,7 @@ Reference: the reviews of the library and what became of their findings.
 
 Each report speaks of its own revision and is not updated: what it says is missing may exist now.
 The links to files lead to the current code, not to the reviewed revision. The tables below say
-what was done up to 28 November 2026; [../../CHANGELOG.md](../../CHANGELOG.md) has the details,
+what was done up to 3 December 2026; [../../CHANGELOG.md](../../CHANGELOG.md) has the details,
 with what was and was not run.
 
 ## 21 November
@@ -37,8 +37,8 @@ with what was and was not run.
 | The TLS pump takes 16 KiB before it knows what is ready | fixed: profiling showed that a peer that does not read could make a connection take hundreds of MiB | release 0.8.0, [GHSA-6p4v-6g7c-g9hv](https://github.com/zystem/nimgrpc/security/advisories/GHSA-6p4v-6g7c-g9hv) |
 | TLS 1.3 | open, put off on 28 November 2026 | |
 | Constant time of the cryptographic backend | partly: the implementations chosen are pinned by `tests/tcryptoimpl.nim`; no timing measurement | CHANGELOG |
-| ARM | the tests run on arm64 in CI; the static size was not measured there | [../supported-versions.md](../supported-versions.md) |
-| Long soak | the chronos server, 8 hours, plain and TLS: memory and descriptors held steady; the blocking server: not run | CHANGELOG |
+| ARM | the tests run on arm64 in CI, plainly and under AddressSanitizer; the size was measured there for a dynamic build, not for the static musl one | [../supported-versions.md](../supported-versions.md), [../static-build.md](../static-build.md) |
+| Long soak | both servers, chronos and blocking, 8 hours each, plain and TLS: memory and descriptors held steady | CHANGELOG |
 | Replacing certificates without a restart | not done, by decision: start a new server | [../production.md](../production.md) |
 
 What to set on a server that faces clients is in [../production.md](../production.md).
