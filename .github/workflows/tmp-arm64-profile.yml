@@ -19,35 +19,23 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           token: ${{ github.token }}
-          extra-packages: linux-tools-common linux-tools-azure time gcc-14
+          extra-packages: linux-tools-common time gcc-14 clang-18 libclang-rt-18-dev llvm-18
       - name: The machine
         run: |
           uname -mr; nproc; lscpu | head -30; free -h; gcc --version | head -1
           bits=$(sudo cat /proc/sys/vm/mmap_rnd_bits); echo "vm.mmap_rnd_bits=$bits"
           [ "$bits" -le 28 ] || { echo "mmap_rnd_bits above 28: old libasan may loop at start"; exit 1; }
-      - name: Small programs (does the cost show without the library, does it grow with time)
+      - name: Frame cost and whether use-after-return is still caught
         shell: bash {0}
         run: |
-          dpkg-query -W libasan8 gcc-13 gcc-14
           mkdir -p out t
-          cat > t/mul.nim <<'NIM'
-          import std/[monotimes, times]
-          proc pattern(n, seed: int): int =
-            for i in 0 ..< n: result += (i * 31 + seed) and 0xff
-          var sum = 0
-          for round in 1 .. 10:
-            let t = getMonoTime()
-            sum += pattern(100_000, round)
-            echo "round ", round, ": ", (getMonoTime() - t).inMicroseconds, " us per 100000 multiplications"
-          echo sum
-          NIM
           cat > t/frame.c <<'C'
           #include <stdio.h>
           #include <time.h>
-          static void __attribute__((noipa)) use(char *p) { p[0] = 1; }
-          static void __attribute__((noipa)) f(void) { char b[64]; use(b); }
+          static void __attribute__((noinline)) use(char *p) { __asm__ volatile("" : : "r"(p) : "memory"); p[0] = 1; }
+          static void __attribute__((noinline)) f(void) { char b[64]; use(b); }
           int main(void) {
-            for (int r = 1; r <= 10; r++) {
+            for (int r = 1; r <= 4; r++) {
               struct timespec a, z; clock_gettime(CLOCK_MONOTONIC, &a);
               for (int i = 0; i < 100000; i++) f();
               clock_gettime(CLOCK_MONOTONIC, &z);
@@ -57,51 +45,42 @@ jobs:
             return 0;
           }
           C
-          A="--passC:-fsanitize=address --passL:-fsanitize=address -d:useMalloc --debugger:native"
-          timeout 600 nim c -r --hints:off $A --nimcache:nc/mul -o:out/mul t/mul.nim; echo "exit=$?"
-          echo "--- the same with the compiler's builtins"
-          timeout 600 nim c -r --hints:off $A --undef:nimEmulateOverflowChecks --nimcache:nc/mulb -o:out/mulb t/mul.nim; echo "exit=$?"
-          for cc in gcc-13 gcc-14; do
-            echo "--- C, $cc"; $cc -O1 -g -fsanitize=address -o out/frame-$cc t/frame.c && out/frame-$cc; echo "exit=$?"
-          done
-      - name: Build the test four ways
-        run: |
-          A="--hints:off -d:useMalloc --debugger:native --passC:-fsanitize=address --passL:-fsanitize=address"
-          nim c $A --nimcache:nc/asan -o:out/asan tests/tasyncgrpc.nim
-          nim c $A --undef:nimEmulateOverflowChecks --nimcache:nc/builtin -o:out/builtin tests/tasyncgrpc.nim
-          nim c $A --gcc.exe:gcc-14 --gcc.linkerexe:gcc-14 --arm64.linux.gcc.exe:gcc-14 \
-            --arm64.linux.gcc.linkerexe:gcc-14 --nimcache:nc/gcc14 -o:out/gcc14 tests/tasyncgrpc.nim
-          for v in asan builtin gcc14; do
-            echo "$v: emulation defined in $(grep -l 'define NIM_EmulateOverflowChecks' nc/$v/*.c | wc -l) C files"
-            readelf -p .comment out/$v | grep GCC
-          done
-      - name: Time the test
-        shell: bash {0}
-        run: |
-          run() {  # name, binary, ASAN_OPTIONS
-            echo "=== $1"
-            export ASAN_OPTIONS="$3"
-            s=$(date +%s.%N)
-            { /usr/bin/time -o "out/$1.time" -f "wall %es user %Us sys %Ss max %MKiB" \
-                script -qefc "timeout 900 out/$2" /dev/null; echo "exit=$?"; } |
-              while IFS= read -r l; do printf '%8.1f  %s\n' "$(echo "$(date +%s.%N) - $s" | bc)" "${l%$'\r'}"; done |
-              tee "out/$1.txt"
-            cat "out/$1.time"
+          cat > t/uar.c <<'C'
+          #include <stdio.h>
+          #include <stdlib.h>
+          static char *volatile kept;
+          static void __attribute__((noinline)) use(char *p) { p[0] = 1; kept = p; }
+          static void __attribute__((noinline)) f(void) { char b[64]; use(b); }
+          int main(int argc, char **argv) {
+            int before = argc > 1 ? atoi(argv[1]) : 0;
+            for (int i = 0; i < before; i++) f();
+            f();
+            fprintf(stderr, "read %d without a report\n", *(volatile char *)kept);
+            return 0;
           }
-          run asan asan ""
-          run asan-no-use-after-return asan detect_stack_use_after_return=0
-          run builtin-overflow-checks builtin ""
-          run gcc-14 gcc14 ""
-      - name: Where inside __asan_stack_malloc_1
+          C
+          for cc in gcc-13 gcc-14 clang-18; do
+            echo "=== $cc"
+            $cc -O1 -g -fsanitize=address -o out/frame-$cc t/frame.c && timeout 60 out/frame-$cc
+            $cc -O1 -g -fsanitize=address -o out/uar-$cc t/uar.c
+            for n in 0 100 20000 200000; do
+              r=$(out/uar-$cc $n 2>&1 | grep -m1 -oE "AddressSanitizer: [a-z-]+|read [0-9]+ without a report")
+              echo "after $n earlier calls: $r"
+            done
+          done
+      - name: The test built with clang
         shell: bash {0}
         run: |
-          perf=$(ls -d /usr/lib/linux-tools*/*/perf | tail -1)
-          sudo "$perf" record -q -e cpu-clock -F 499 -o out/mul.perf -- out/mul
-          sudo "$perf" report -i out/mul.perf --no-children --sort dso,sym 2>/dev/null | head -20
-          sudo "$perf" annotate -i out/mul.perf --stdio -s __asan_stack_malloc_1 2>/dev/null | head -120
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: always()
-        with:
-          name: arm64-profile
-          path: out/*.txt
-          retention-days: 3
+          C="--cc:clang --clang.exe:clang-18 --clang.linkerexe:clang-18 --arm64.linux.clang.exe:clang-18 --arm64.linux.clang.linkerexe:clang-18"
+          nim c $C --hints:off -d:useMalloc --debugger:native --passC:-fsanitize=address --passL:-fsanitize=address \
+            --nimcache:nc/clang -o:out/clang tests/tasyncgrpc.nim || exit 1
+          readelf -p .comment out/clang | grep -iE "clang|GCC"
+          ASAN_OPTIONS=help=1 out/uar-clang-18 2>&1 | grep -A1 -E "^\s*detect_stack_use_after_return$"
+          for o in "" detect_stack_use_after_return=1; do
+            echo "=== ASAN_OPTIONS=$o"
+            s=$(date +%s.%N)
+            { ASAN_OPTIONS="$o" /usr/bin/time -o out/clang.time -f "wall %es user %Us sys %Ss max %MKiB" \
+                script -qefc "timeout 900 out/clang" /dev/null; echo "exit=$?"; } |
+              while IFS= read -r l; do printf '%8.1f  %s\n' "$(echo "$(date +%s.%N) - $s" | bc)" "${l%$'\r'}"; done
+            cat out/clang.time
+          done
