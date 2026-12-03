@@ -1,0 +1,66 @@
+name: tmp arm64 ASan profile
+
+# Temporary: why is tests/tasyncgrpc.nim so slow under AddressSanitizer on arm64? Not to be merged.
+on:
+  push:
+    branches: [tmp-arm64-asan-profile]
+
+permissions:
+  contents: read
+
+jobs:
+  profile:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: ./.github/actions/setup
+        with:
+          token: ${{ github.token }}
+          extra-packages: linux-tools-common linux-tools-azure time
+      - name: The machine
+        run: |
+          uname -mr; nproc; lscpu | head -30; free -h; gcc --version | head -1
+          bits=$(sudo cat /proc/sys/vm/mmap_rnd_bits); echo "vm.mmap_rnd_bits=$bits"
+          [ "$bits" -le 28 ] || { echo "mmap_rnd_bits above 28: old libasan may loop at start"; exit 1; }
+      - name: Build three variants
+        run: |
+          mkdir -p out
+          common="--hints:off --debugger:native --passC:-fno-omit-frame-pointer"
+          nim c $common --nimcache:nc/plain -o:out/plain tests/tasyncgrpc.nim
+          nim c $common -d:useMalloc --nimcache:nc/malloc -o:out/malloc tests/tasyncgrpc.nim
+          nim c $common -d:useMalloc --passC:-fsanitize=address --passL:-fsanitize=address \
+            --nimcache:nc/asan -o:out/asan tests/tasyncgrpc.nim
+      - name: Time each variant
+        run: |
+          for v in plain malloc asan; do
+            echo "=== $v"
+            { /usr/bin/time -v -o "out/$v.time" stdbuf -oL "out/$v" 2>&1; echo "exit=$?"; } |
+              { s=$(date +%s.%N); while IFS= read -r l; do
+                  printf '%8.1f  %s\n' "$(echo "$(date +%s.%N) - $s" | bc)" "$l"; done; } || true
+            cat "out/$v.time"
+          done
+        shell: bash {0}
+      - name: Profile each variant
+        run: |
+          perf=$(ls -d /usr/lib/linux-tools*/*/perf | tail -1); "$perf" --version
+          for v in plain malloc asan; do
+            echo "=== $v"
+            sudo "$perf" record -q -e cpu-clock -F 499 -g -o "out/$v.perf" -- "out/$v" > "out/$v.run" 2>&1
+            echo "exit=$?"
+            sudo "$perf" report -i "out/$v.perf" --no-children -g none --sort dso 2>/dev/null | head -25
+            sudo "$perf" report -i "out/$v.perf" --no-children -g none --sort dso,sym 2>/dev/null | head -50
+          done
+          echo "=== asan: call chains of the heaviest symbols"
+          sudo "$perf" report -i out/asan.perf --no-children -g caller,flat --percent-limit 4 2>/dev/null | head -300
+        shell: bash {0}
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with:
+          name: arm64-profile
+          path: |
+            out/*.time
+            out/*.run
+          retention-days: 3
