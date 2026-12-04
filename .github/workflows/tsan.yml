@@ -19,6 +19,8 @@ jobs:
       matrix:
         runner: [ubuntu-latest, ubuntu-24.04-arm]
     timeout-minutes: 60
+    env:
+      NIMGRPC_REQUIRE_PROTOC: "1"   # as in ci.yml
     permissions:
       contents: read
       issues: write
@@ -29,6 +31,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          extra-packages: protobuf-compiler libprotobuf-dev
       - name: Allow ThreadSanitizer's memory layout (newer kernels randomise too much)
         if: runner.arch == 'X64'
         run: sudo sysctl vm.mmap_rnd_bits=28

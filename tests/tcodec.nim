@@ -16,6 +16,9 @@ proc load(name: string): seq[byte] =
   result = newSeq[byte](s.len)
   if s.len > 0: copyMem(result[0].addr, s[0].unsafeAddr, s.len)
 
+# CI sets it, so that these tests are never skipped there without anyone noticing
+let protocRequired = getEnv("NIMGRPC_REQUIRE_PROTOC").len > 0
+
 proc protoc(): string =
   result = getEnv("PROTOC", findExe("protoc"))
 
@@ -129,10 +132,13 @@ suite "proto3 codec":
 
   test "protoc decodes our encoding to the same message":
     let a = protocDecode("codec.test.Everything", "codec.proto", original)
-    if a.len == 0:
-      skip()
-    else:
+    if a.len > 0:
       check protocDecode("codec.test.Everything", "codec.proto", m.encode) == a
+    elif protocRequired:
+      checkpoint "protoc is not there, and NIMGRPC_REQUIRE_PROTOC is set"
+      fail()
+    else:
+      skip()
 
   test "a later oneof member clears the earlier one":
     var w: PbWriter
@@ -343,10 +349,13 @@ suite "proto2 codec":
 
   test "protoc decodes our encoding to the same message":
     let a = protocDecode("codec.legacy.Legacy", "legacy.proto", original)
-    if a.len == 0:
-      skip()
-    else:
+    if a.len > 0:
       check protocDecode("codec.legacy.Legacy", "legacy.proto", m.encode) == a
+    elif protocRequired:
+      checkpoint "protoc is not there, and NIMGRPC_REQUIRE_PROTOC is set"
+      fail()
+    else:
+      skip()
 
 suite "byte buffers":
   test "appendBytes keeps what is there and adds the rest":

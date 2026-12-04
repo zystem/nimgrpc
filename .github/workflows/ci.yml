@@ -20,6 +20,8 @@ jobs:
   test:
     name: tests (${{ matrix.mode }}, Nim ${{ matrix.nim }}${{ matrix.runner == 'ubuntu-24.04-arm' && ', arm64' || '' }})
     runs-on: ${{ matrix.runner }}
+    env:
+      NIMGRPC_REQUIRE_PROTOC: "1"   # the tests that compare with protoc fail without it, not skip
     strategy:
       fail-fast: false
       matrix:
@@ -46,7 +48,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Build tools
-        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake zlib1g-dev xz-utils
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends cmake zlib1g-dev xz-utils protobuf-compiler libprotobuf-dev
       - name: nghttp2 cache
         id: ng
         uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

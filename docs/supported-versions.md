@@ -25,7 +25,7 @@ the second number and a fix the third ([releasing.md](releasing.md)).
 | chronos (nimble) | 4.0.4 ✔ or later | 4.4.1 | only for the chronos API |
 | zlib | the system's (`-lz`), or `-d:zlibStatic` | 1.3 (Ubuntu 24.04's package) | |
 | C compiler | gcc | gcc 13.3 | clang 18: the AddressSanitizer run (arm64 in CI; x86-64 by hand on 2026-12-03) |
-| protoc | 3.x or later, only to generate code | 3.21.12 | |
+| protoc | 3.x or later, only to generate code | 3.21.12 | the test suite compares with it; CI installs Ubuntu 24.04's package |
 
 The lowest versions of bearssl and chronos that `nimgrpc.nimble` allows are not run in CI:
 nimble installs the newest.
