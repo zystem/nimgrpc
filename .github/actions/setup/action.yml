@@ -18,7 +18,7 @@ runs:
       uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
       with:
         path: /opt/nghttp2
-        key: nghttp2-1.71.0-${{ runner.os }}
+        key: nghttp2-1.71.0-${{ runner.os }}-${{ runner.arch }}
     - name: Build nghttp2 (static, as docs/building.md)
       if: steps.ng.outputs.cache-hit != 'true'
       shell: bash
@@ -33,9 +33,21 @@ runs:
         cmake --build build -j
         sudo cmake --install build
     - uses: jiro4989/setup-nim-action@189b145833368cc92f1e7b3e166a25a3e057a693 # v2.3.1
+      if: runner.arch != 'ARM64'
       with:
         nim-version: 2.2.14
         repo-token: ${{ inputs.token }}
+    # nim-lang.org has no linux arm64 binary: the same one as in ci.yml (Nim 2.4.0, built by
+    # https://github.com/zystem/Nim/tree/arm64-binaries); change both together
+    - name: Nim for arm64
+      if: runner.arch == 'ARM64'
+      shell: bash
+      run: |
+        cd "$RUNNER_TEMP"
+        curl -fsSLO https://github.com/zystem/Nim/releases/download/arm64-nim-2.4.0/nim-2.4.0-linux_arm64.tar.xz
+        echo "1524ab802ab20ff5abd812af3e7aa2d0541426c3c1b0e91001ee37125308082f  nim-2.4.0-linux_arm64.tar.xz" | sha256sum -c -
+        tar -xJf nim-2.4.0-linux_arm64.tar.xz
+        echo "$RUNNER_TEMP/nim-2.4.0/bin" >> "$GITHUB_PATH"
     - name: Nimble dependencies
       shell: bash
       run: nimble install -y --depsOnly

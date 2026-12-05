@@ -11,6 +11,9 @@ proc load(name: string): seq[byte] =
   result = newSeq[byte](s.len)
   if s.len > 0: copyMem(result[0].addr, s[0].unsafeAddr, s.len)
 
+# CI sets it, so that these tests are never skipped there without anyone noticing
+let protocRequired = getEnv("NIMGRPC_REQUIRE_PROTOC").len > 0
+
 proc protocDecode(data: seq[byte]): string =
   let p = getEnv("PROTOC", findExe("protoc"))
   if p.len == 0: return ""
@@ -51,8 +54,13 @@ suite "well-known types in generated code":
 
   test "protoc decodes our encoding to the same message":
     let a = protocDecode(original)
-    if a.len == 0: skip()
-    else: check protocDecode(e.encode) == a
+    if a.len > 0:
+      check protocDecode(e.encode) == a
+    elif protocRequired:
+      checkpoint "protoc is not there, and NIMGRPC_REQUIRE_PROTOC is set"
+      fail()
+    else:
+      skip()
 
   test "services may use well-known types":
     check compiles(newEventsClient(GrpcChannel()).ping(Empty()))

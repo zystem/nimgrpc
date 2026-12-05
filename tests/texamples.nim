@@ -95,13 +95,18 @@ suite "the examples print what the documents show":
     p.close()
 
   test "hello_pb.nim is what protoc-gen-nim makes from hello.proto":
-    if findExe("protoc").len == 0:
-      skip()
+    let protoc = getEnv("PROTOC", findExe("protoc"))
+    if protoc.len == 0:
+      if getEnv("NIMGRPC_REQUIRE_PROTOC").len > 0:      # set by CI: no silent skip there
+        checkpoint "protoc is not there, and NIMGRPC_REQUIRE_PROTOC is set"
+        fail()
+      else:
+        skip()
     else:
       let plugin = build("src/protoc_gen_nim.nim", "--hints:off")   # as step 5 of the tutorial
       let outDir = root / "nimcache" / "examples" / "gen"
       createDir outDir
-      let (output, code) = execCmdEx("protoc --plugin=protoc-gen-nim=" & quoteShell(plugin) &
+      let (output, code) = execCmdEx(quoteShell(protoc) & " --plugin=protoc-gen-nim=" & quoteShell(plugin) &
         " --nim_out=" & quoteShell(outDir) & " --nim_opt=blocking,async,descriptor" &
         " -Iexamples/greeter hello.proto", workingDir = root)
       check code == 0 and output.strip.len == 0

@@ -12,8 +12,15 @@ permissions:
 
 jobs:
   tsan:
-    runs-on: ubuntu-latest
+    name: tsan (${{ matrix.runner }})
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-latest, ubuntu-24.04-arm]
     timeout-minutes: 60
+    env:
+      NIMGRPC_REQUIRE_PROTOC: "1"   # as in ci.yml
     permissions:
       contents: read
       issues: write
@@ -24,7 +31,9 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           token: ${{ secrets.GITHUB_TOKEN }}
+          extra-packages: protobuf-compiler libprotobuf-dev
       - name: Allow ThreadSanitizer's memory layout (newer kernels randomise too much)
+        if: runner.arch == 'X64'
         run: sudo sysctl vm.mmap_rnd_bits=28
       - name: nimble tsan
         id: tsan
@@ -33,7 +42,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: tsan-log
+          name: tsan-log-${{ runner.arch }}
           path: tsan.txt
           retention-days: 30
       - name: Open an issue on a report
@@ -42,4 +51,4 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           body="The nightly ThreadSanitizer run failed: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID}"$'\n\n```\n'"$(grep -a -m1 -B2 -A25 'WARNING: ThreadSanitizer' tsan.txt | head -40 || tail -n 20 tsan.txt)"$'\n```'
-          gh issue create --title "ThreadSanitizer report" --body "$body"
+          gh issue create --title "ThreadSanitizer report (${{ runner.arch }})" --body "$body"
