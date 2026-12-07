@@ -1,6 +1,6 @@
 ## Blocking client and server over loopback TCP.
 
-import std/[unittest, strutils, typedthreads, os, times, monotimes]
+import std/[unittest, strutils, typedthreads, os, times, monotimes, net, posix]
 import nimgrpc/h2/blocking
 
 proc toBytes(s: string): seq[byte] = @(s.toOpenArrayByte(0, s.high))
@@ -159,3 +159,36 @@ suite "flow control of the blocking adapter":
     check timedOut
     c.close()
     s.stop()
+
+suite "a peer that resets the connection":
+  test "is reported as the peer closing it, not as a read error":
+    # The server reads the client's first bytes and closes with a reset (not a FIN), so the
+    # client, which is waiting for the server's settings, gets ECONNRESET from `recv`.
+    var listener = newSocket()
+    listener.setSockOpt(OptReuseAddr, true)
+    listener.bindAddr(Port(0), "127.0.0.1")
+    listener.listen()
+    let port = listener.getLocalAddr()[1]
+    proc resetter(l: ptr Socket) {.thread.} =
+      try:
+        var peer: Socket
+        l[].accept(peer)
+        var buf: array[64, byte]
+        discard peer.recv(buf[0].addr, buf.len)
+        var lg = TLinger(l_onoff: 1, l_linger: 0)
+        discard setsockopt(peer.getFd, SOL_SOCKET, SO_LINGER, lg.addr, SockLen(sizeof lg))
+        peer.close()
+      except CatchableError: discard
+    var th: Thread[ptr Socket]
+    createThread(th, resetter, listener.addr)
+    let c = dial("127.0.0.1", port)
+    var msg = "no error"
+    try:
+      discard c.request(reqHeaders(port, "/a.B/C"), "ping".toBytes, timeoutMs = 5000)
+    except CatchableError as e:
+      msg = e.msg
+    joinThread(th)
+    checkpoint msg
+    check "connection closed by peer" in msg
+    c.close()
+    listener.close()
