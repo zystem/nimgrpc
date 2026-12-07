@@ -605,6 +605,10 @@ proc readerLoop(c: ptr ConnObj) =
       var n = 0
       try:
         n = c.sock.recv(buf[0].addr, buf.len)
+        # A reset is the peer closing the connection, abruptly: it is what a peer sends when it
+        # closes with data of ours unread (a server over its limit, a plaintext server that got
+        # a TLS hello). Which of the two ends the read depends on timing, so both say the same.
+        if n < 0 and osLastError().int == ECONNRESET: n = 0
       except CatchableError:
         n = -1
       acquire(c.lock)
