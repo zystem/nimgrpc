@@ -253,7 +253,7 @@ proc errorMessage*(t: TlsConn): string =
   if gtls_cert_denied(t.raw) != 0: return "TLS: the peer's certificate is on the deny list"
   case e
   of 0: "TLS session closed"
-  of 3, 4: "TLS: unsupported protocol version (TLS 1.2 is required)"
+  of 3, 4: "TLS: unsupported protocol version (TLS 1.2 or 1.3 is required)"
   of 29: "TLS: the client presented no certificate"
   of 35: "TLS: the peer presented no certificate"
   of 54: "TLS: certificate expired or not yet valid"
@@ -287,8 +287,11 @@ proc settle(t: TlsConn) =
               else: "peer did not present a trusted certificate"
     else:
       t.peer = psVerified
-  elif t.isClosed and gtls_last_error(t.raw) != 0:
-    t.peer = psFailed                 # the handshake ended in an error: the engine says which
+  elif gtls_last_error(t.raw) != 0:
+    # The handshake ended in an error: the engine says which. It need not be closed yet: with
+    # TLS 1.3 it holds the fatal alert it still has to send (state SENDREC), and the connection
+    # is gone once that has gone, before anyone asks again.
+    t.peer = psFailed
     t.why = t.errorMessage
 
 proc checkPeer*(t: TlsConn) =

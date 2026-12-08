@@ -6,7 +6,10 @@ srcDir        = "src"
 bin           = @["protoc_gen_nim"]
 installExt    = @["nim", "c"]
 
-requires "nim >= 2.2.12", "bearssl >= 0.3.1", "chronos >= 4.0.4"
+# nim-bearssl from the fork with TLS 1.3 (zystem/BearSSL underneath), pinned to a commit.
+requires "nim >= 2.2.12",
+         "https://github.com/zystem/nim-bearssl#33b8f42c6eb45944141e6885d6f1680ca8065f5b",
+         "chronos >= 4.0.4"
 
 const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
                "tests/ttls.nim", "tests/tcodec.nim", "tests/tkeepalive.nim",

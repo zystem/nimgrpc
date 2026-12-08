@@ -156,12 +156,13 @@ suite "troubleshooting page":
     shows(call(plain.port, compression = "br"), "scInvalidArgument", "unsupported compression \"")
     showsClosed(call(tlsOnly.port))
     shows(call(plain.port, tls = ca, name = "localhost"), "scUnavailable",
-          "TLS: unsupported protocol version (TLS 1.2 is required)")
+          "TLS: unsupported protocol version (TLS 1.2 or 1.3 is required)")
     shows(call(tlsOnly.port, tls = tlsClientConfig(pem"otherca.pem"), name = "localhost"),
           "scUnavailable", "TLS: certificate not signed by a trusted CA")
     shows(call(tlsOnly.port, tls = ca, name = "example.com"), "scUnavailable",
           "TLS: server name does not match the certificate")
-    showsClosed(call(mutual.port, tls = ca, name = "localhost"))
+    # a client without a certificate, at a server that requires one: TLS 1.3 says so (alert 116)
+    shows(call(mutual.port, tls = ca, name = "localhost"), "scUnavailable", "TLS: peer sent fatal alert 116")
 
     let first = dial("127.0.0.1", single.port)
     discard first.unaryCall("/t.T/Echo", @[1'u8], timeoutMs = 5000)
@@ -200,7 +201,9 @@ suite "supported-versions page":
   test "the release, and the lowest Nim, bearssl and chronos, are those of nimgrpc.nimble":
     check ("| " & nimble.after("version       = \"", {'"'}) & " ✔") in versions
     check ("| Nim | " & nimble.after("\"nim >= ", {'"'}) & " ✔") in versions
-    check ("| bearssl (nimble) | " & nimble.after("\"bearssl >= ", {'"'}) & " ✔") in versions
+    let bearssl = nimble.after("/zystem/nim-bearssl#", {'"'})
+    check bearssl.len == 40
+    check ("commit `" & bearssl[0 .. 6] & "` ✔") in versions
     check ("| chronos (nimble) | " & nimble.after("\"chronos >= ", {'"'}) & " ✔") in versions
 
   test "the Nim versions and nghttp2 are those of the CI workflow":

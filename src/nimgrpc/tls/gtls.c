@@ -730,6 +730,7 @@ typedef struct {
 } gtls_conn;
 
 static const char *h2_name = "h2";
+static void keep_session(gtls_conn *t);
 
 /* A server policy that refuses a client which did not offer ALPN: BearSSL's
  * BR_OPT_FAIL_ON_ALPN_MISMATCH only fails when the client offers protocols and none
@@ -754,8 +755,26 @@ static size_t policy_sign(const br_ssl_server_policy_class **pctx, unsigned algo
     gtls_conn *t = (gtls_conn *)((char *)pctx - offsetof(gtls_conn, policy_vt));
     return (*t->inner)->do_sign(t->inner, algo_id, data, hv_len, len);
 }
+/* TLS 1.3: the same ALPN rule, then the inner policy's choice and signature. */
+static int policy_choose13(const br_ssl_server_policy_class **pctx, const br_ssl_server_context *cc,
+                           uint32_t sig_algs, br_ssl_server_choices *choices) {
+    gtls_conn *t = (gtls_conn *)((char *)pctx - offsetof(gtls_conn, policy_vt));
+    if (br_ssl_engine_get_selected_protocol((br_ssl_engine_context *)&cc->eng) == NULL) {
+        t->alpn_refused = 1;
+        return 0;
+    }
+    if ((*t->inner)->choose13 == NULL) return 0;
+    return (*t->inner)->choose13(t->inner, cc, sig_algs, choices);
+}
+static size_t policy_sign13(const br_ssl_server_policy_class **pctx, const br_hash_class *hf,
+                            const br_prng_class **rng, const unsigned char *hv, size_t hv_len,
+                            unsigned char *sig, size_t sig_len) {
+    gtls_conn *t = (gtls_conn *)((char *)pctx - offsetof(gtls_conn, policy_vt));
+    return (*t->inner)->do_sign13(t->inner, hf, rng, hv, hv_len, sig, sig_len);
+}
 static const br_ssl_server_policy_class policy_class = {
-    sizeof(br_ssl_server_policy_class *), policy_choose, policy_keyx, policy_sign
+    sizeof(br_ssl_server_policy_class *), policy_choose, policy_keyx, policy_sign,
+    policy_choose13, policy_sign13
 };
 
 /* ---------------------------------------------------------- session cache
@@ -910,6 +929,7 @@ static gtls_cache *conf_cache(gtls_conf *c) {
  * The same six suites in two orders: whichever cipher is first is the one
  * chosen when both sides support it. */
 static const uint16_t suites_aes_first[] = {
+    0x1301, 0x1302, 0x1303,
     BR_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
     BR_TLS_ECDHE_RSA_WITH_AES_128_GCM_SHA256,
     BR_TLS_ECDHE_ECDSA_WITH_AES_256_GCM_SHA384,
@@ -918,6 +938,7 @@ static const uint16_t suites_aes_first[] = {
     BR_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256
 };
 static const uint16_t suites_chacha_first[] = {
+    0x1303, 0x1301, 0x1302,
     BR_TLS_ECDHE_ECDSA_WITH_CHACHA20_POLY1305_SHA256,
     BR_TLS_ECDHE_RSA_WITH_CHACHA20_POLY1305_SHA256,
     BR_TLS_ECDHE_ECDSA_WITH_AES_128_GCM_SHA256,
@@ -1009,7 +1030,7 @@ static void setup_common(gtls_conn *t, gtls_conf *c) {
     t->watch.deny = (const unsigned char (*)[32])c->deny;
     t->watch.deny_num = c->deny_num;
     br_ssl_engine_set_buffer(t->eng, t->iobuf, sizeof t->iobuf, 1);
-    br_ssl_engine_set_versions(t->eng, BR_TLS12, BR_TLS12);
+    br_ssl_engine_set_versions(t->eng, BR_TLS12, BR_TLS13);
     t->alpn[0] = h2_name;
     br_ssl_engine_set_protocol_names(t->eng, t->alpn, 1);
     br_ssl_engine_add_flags(t->eng, BR_OPT_FAIL_ON_ALPN_MISMATCH);
@@ -1190,6 +1211,7 @@ size_t gtls_push_records(gtls_conn *t, const unsigned char *data, size_t len) {
     size_t n = len < cap ? len : cap;
     memcpy(buf, data, n);
     br_ssl_engine_recvrec_ack(t->eng, n);
+    keep_session(t);
     return n;
 }
 
@@ -1255,13 +1277,44 @@ const char *gtls_alpn(gtls_conn *t) { return br_ssl_engine_get_selected_protocol
 /* After the handshake: 1 if the session was resumed rather than made afresh. */
 int gtls_resumed(gtls_conn *t) {
     if (t->watch.chain_seen) return 0;
-    if (t->is_server) return t->resumed;
     br_ssl_session_parameters p;
     br_ssl_engine_get_session_parameters(t->eng, &p);
-    int same = t->offered && p.session_id_len == t->offered_len &&
+    int same;
+    if (p.version == BR_TLS13) {
+        /* TLS 1.3: the engine knows (the session ID is not used). */
+        same = br_ssl_engine_tls13_resumed(t->eng);
+    } else if (t->is_server) {
+        same = t->resumed;
+    } else {
+        same = t->offered && p.session_id_len == t->offered_len &&
                ct_eq(p.session_id, t->offered_id, t->offered_len);
+    }
     secure_zero(&p, sizeof p);           /* a copy of the master secret, on the stack */
     return same;
+}
+
+/* Keep the client's session for the next connection. With TLS 1.3 the ticket arrives after
+ * the handshake, with the first records that follow it, so this is called again from
+ * gtls_push_records until a ticket has been kept. */
+static void keep_session(gtls_conn *t) {
+    if (t->is_server || t->saved || !t->watch.chain_seen || !t->watch.validated ||
+        !t->conf || t->conf->lifetime <= 0) return;
+    br_ssl_session_parameters p;
+    br_ssl_engine_get_session_parameters(t->eng, &p);
+    int usable = p.version == BR_TLS13
+                     ? (br_ssl_engine_tls13_ticket_count(t->eng) > 0 && p.ticket_len > 0)
+                     : (p.session_id_len > 0 && p.session_id_len <= sizeof p.session_id);
+    if (usable) {
+        gtls_conf *c = t->conf;
+        pthread_mutex_lock(&c->mu);
+        c->csess = p;
+        c->have_session = 1;
+        c->ctime = now_s();
+        snprintf(c->cname, sizeof c->cname, "%s", t->sni);
+        pthread_mutex_unlock(&c->mu);
+        t->saved = 1;
+    }
+    secure_zero(&p, sizeof p);
 }
 
 int gtls_peer_ok(gtls_conn *t) {
@@ -1270,22 +1323,7 @@ int gtls_peer_ok(gtls_conn *t) {
      * it still holds the master secret by the Finished messages. */
     int ok = !t->verify_peer || t->watch.validated || gtls_resumed(t);
     /* Keep a session that was just made for the next connection. */
-    if (ok && !t->is_server && !t->saved && t->watch.chain_seen && t->watch.validated &&
-        t->conf && t->conf->lifetime > 0) {
-        br_ssl_session_parameters p;
-        br_ssl_engine_get_session_parameters(t->eng, &p);
-        if (p.session_id_len > 0 && p.session_id_len <= sizeof p.session_id) {
-            gtls_conf *c = t->conf;
-            pthread_mutex_lock(&c->mu);
-            c->csess = p;
-            c->have_session = 1;
-            c->ctime = now_s();
-            snprintf(c->cname, sizeof c->cname, "%s", t->sni);
-            pthread_mutex_unlock(&c->mu);
-        }
-        t->saved = 1;
-        secure_zero(&p, sizeof p);
-    }
+    if (ok) keep_session(t);
     return ok;
 }
 
