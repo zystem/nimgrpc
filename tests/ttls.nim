@@ -39,6 +39,31 @@ suite "TLS":
     ch.close()
     srv.stop()
 
+  test "a client that allows only TLS 1.3 calls a server that has 1.2 and 1.3":
+    # Before BearSSL v0.6.1-tls13.2 such a client failed against every server.
+    let srv = newTestServer(tls = tlsServerConfig(pem"server.pem", pem"server.key"))
+    srv.start()
+    let cc = tlsClientConfig(pem"ca.pem")
+    cc.setVersions(tls13, tls13)
+    let ch = dial("127.0.0.1", srv.port, cc, "localhost")
+    ch.echoOnce()
+    ch.close()
+    srv.stop()
+
+  test "a client that allows only TLS 1.3 is refused by a server with only 1.2":
+    let sc = tlsServerConfig(pem"server.pem", pem"server.key")
+    sc.setVersions(tls12, tls12)
+    let srv = newTestServer(tls = sc)
+    srv.start()
+    let cc = tlsClientConfig(pem"ca.pem")
+    cc.setVersions(tls13, tls13)
+    let msg = expectFailure(proc () {.raises: [CatchableError].} =
+      let ch = dial("127.0.0.1", srv.port, cc, "localhost")
+      defer: ch.close()
+      ch.echoOnce())
+    check "TLS" in msg
+    srv.stop()
+
   test "a server certificate from an untrusted CA is rejected":
     let srv = newTestServer(tls = tlsServerConfig(pem"rogue.pem", pem"rogue.key"))
     srv.start()

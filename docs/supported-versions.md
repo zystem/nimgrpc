@@ -21,7 +21,7 @@ the second number and a fix the third ([releasing.md](releasing.md)).
 |---|---|---|---|
 | Nim | 2.2.12 ✔ or later | 2.2.12, 2.2.14, 2.4.0 ✔ in CI on every pull request | `--mm:orc`; [nim-compiler-notes.md](nim-compiler-notes.md) for 2.2.12 and 2.2.14 |
 | nghttp2 | 1.61.0 ✔ or later (an older header fails the build) | 1.71.0 ✔ in CI | linked statically; 1.68.1 or later has the fix of CVE-2026-27135 |
-| bearssl (nimble) | the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl), commit `33b8f42` ✔ | `33b8f42` | BearSSL itself is compiled from the package's source: the fork [zystem/BearSSL](https://github.com/zystem/BearSSL) with TLS 1.3 (commit `36bfe17`); chronos takes the same package |
+| bearssl (nimble) | the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl), commit `167852d` ✔ (0.3.1.2) | `167852d` | BearSSL itself is compiled from the package's source: the fork [zystem/BearSSL](https://github.com/zystem/BearSSL) with TLS 1.3 (release `v0.6.1-tls13.2`); chronos takes the same package; bearssl_tls 0.1.1 pins the same commit |
 | chronos (nimble) | 4.0.4 ✔ or later | 4.4.1 | only for the chronos API |
 | zlib | the system's (`-lz`), or `-d:zlibStatic` | 1.3 (Ubuntu 24.04's package) | |
 | C compiler | gcc | gcc 13.3 | clang 18: the AddressSanitizer run (arm64 in CI; x86-64 by hand on 2026-12-03) |

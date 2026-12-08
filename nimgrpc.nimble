@@ -6,11 +6,12 @@ srcDir        = "src"
 bin           = @["protoc_gen_nim"]
 installExt    = @["nim", "c"]
 
-# nim-bearssl from the fork with TLS 1.3 (zystem/BearSSL underneath), pinned to a commit.
+# nim-bearssl from the fork with TLS 1.3 (zystem/BearSSL underneath), pinned to a commit: 0.3.1.2,
+# BearSSL v0.6.1-tls13.2; the same commit as the one bearssl_tls pins.
 requires "nim >= 2.2.12",
-         "https://github.com/zystem/nim-bearssl#33b8f42c6eb45944141e6885d6f1680ca8065f5b",
-         # the TLS layer (gtls.c and its Nim side), pinned to a commit
-         "https://github.com/zystem/nim-bearssl-tls#cbb35c0cadd413325309d853eee3c5abb7c7d62f",
+         "https://github.com/zystem/nim-bearssl#167852df633d8bdf8076a2365966fd10ed330b74",
+         # the TLS layer (gtls.c and its Nim side), pinned to a commit: 0.1.1
+         "https://github.com/zystem/nim-bearssl-tls#a49280b6666b84a1e53800fac637279a922cf25e",
          "chronos >= 4.0.4"
 
 const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
