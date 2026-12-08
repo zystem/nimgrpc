@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Changed
+- **TLS 1.3.** Connections use TLS 1.3 when the peer has it, else 1.2. BearSSL comes from the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl) 0.3.1.2 (BearSSL [zystem/BearSSL](https://github.com/zystem/BearSSL) v0.6.1-tls13.2, which has TLS 1.3), pinned to a commit; chronos uses the same package. A server that requires a client certificate and gets none under TLS 1.3 sends alert 116: the client reports `TLS: peer sent fatal alert 116` (with TLS 1.2 it is `connection closed by peer`).
+- **The TLS layer is a package of its own**, [bearssl_tls](https://github.com/zystem/nim-bearssl-tls) (`gtls.c`, the old `nimgrpc/tls/tls` and `nimgrpc/tls/peerid`), so that other programs use the same code. `nimgrpc/tls/tls` and `nimgrpc/tls/peerid` export it, and the names a program uses (`tlsClientConfig`, `TlsConfig`, `PeerIdentity`, ...) are the same. Changed: `newClientTls` and `newServerTls` take the ALPN protocols (`grpcAlpn`); new: `setVersions`, `TlsConn.version`, `TlsConn.alpn`. The tests of the engine alone (`tpeerid`, `tmemory`, `twipe`, `tcryptoimpl`) moved with it and run there. Run on 2026-12-08: the test suite here, 370 OK, 0 failed (388 before, less the 18 that moved); the package's own, all but one (below).
+- bearssl_tls is pinned to 0.1.1 and nim-bearssl to 0.3.1.2, the same commit that bearssl_tls pins (one program cannot use two commits of one package). Since 0.1.0 these have: a client that allows only TLS 1.3 (`setVersions(tls13, tls13)`) connects (an error of the BearSSL fork, fixed in its v0.6.1-tls13.2), and `gtls.c` declares its POSIX functions under a strict `-std=c99` (before, `strdup` was cut to 32 bits there and `addTrustedCa` crashed). `tests/ttls.nim` makes a gRPC call with a client that allows only TLS 1.3, and checks that a server with only 1.2 refuses it.
+
 ### Fixed
 - The blocking client reports a connection that the peer resets as `connection closed by peer`, not as `read error`. A server that closes with the client's bytes unread (over `maxConnections`, or a plaintext server that got a TLS hello) sends a reset, and which of the two ends the read depends on timing: the test of the troubleshooting page failed 3 runs in 20 (error 104, `ECONNRESET`, seen on 2026-12-07). The asynchronous client still says `read error` for it: not changed, not run.
 

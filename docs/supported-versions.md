@@ -21,14 +21,14 @@ the second number and a fix the third ([releasing.md](releasing.md)).
 |---|---|---|---|
 | Nim | 2.2.12 ✔ or later | 2.2.12, 2.2.14, 2.4.0 ✔ in CI on every pull request | `--mm:orc`; [nim-compiler-notes.md](nim-compiler-notes.md) for 2.2.12 and 2.2.14 |
 | nghttp2 | 1.61.0 ✔ or later (an older header fails the build) | 1.71.0 ✔ in CI | linked statically; 1.68.1 or later has the fix of CVE-2026-27135 |
-| bearssl (nimble) | 0.3.1 ✔ or later | 0.3.1 | BearSSL itself is compiled from the package's source |
+| bearssl (nimble) | the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl), commit `167852d` ✔ (0.3.1.2) | `167852d` | BearSSL itself is compiled from the package's source: the fork [zystem/BearSSL](https://github.com/zystem/BearSSL) with TLS 1.3 (release `v0.6.1-tls13.2`); chronos takes the same package; bearssl_tls 0.1.1 pins the same commit |
 | chronos (nimble) | 4.0.4 ✔ or later | 4.4.1 | only for the chronos API |
 | zlib | the system's (`-lz`), or `-d:zlibStatic` | 1.3 (Ubuntu 24.04's package) | |
 | C compiler | gcc | gcc 13.3 | clang 18: the AddressSanitizer run (arm64 in CI; x86-64 by hand on 2026-12-03) |
 | protoc | 3.x or later, only to generate code | 3.21.12 | the test suite compares with it; CI installs Ubuntu 24.04's package |
 
-The lowest versions of bearssl and chronos that `nimgrpc.nimble` allows are not run in CI:
-nimble installs the newest.
+The lowest version of chronos that `nimgrpc.nimble` allows is not run in CI: nimble installs
+the newest. bearssl is pinned to one commit.
 
 ## Where it runs
 
@@ -46,7 +46,7 @@ nimble installs the newest.
 | Protocol | State |
 |---|---|
 | gRPC over HTTP/2, plaintext (h2c, prior knowledge) and TLS | run: 18 interop cases against grpc-go v1.76.0 ([interop.md](interop.md)); h2spec 135 of 146 ([h2spec.md](h2spec.md)) |
-| TLS | 1.2 only, ALPN `h2` required; 1.3: no |
+| TLS | 1.3 and 1.2, 1.3 preferred; ALPN `h2` required. The test suite runs with 1.3 between nimgrpc's own client and server (2026-12-08); 1.3 against other implementations (grpc-go, OpenSSL clients): not run in CI |
 | Compression | gzip and identity |
 | Health checking `grpc.health.v1`, reflection `v1` and `v1alpha` | run against grpcurl (`tools/conformance.sh`) |
 | gRPC-Web, HTTP/1.1 | no |

@@ -6,7 +6,13 @@ srcDir        = "src"
 bin           = @["protoc_gen_nim"]
 installExt    = @["nim", "c"]
 
-requires "nim >= 2.2.12", "bearssl >= 0.3.1", "chronos >= 4.0.4"
+# nim-bearssl from the fork with TLS 1.3 (zystem/BearSSL underneath), pinned to a commit: 0.3.1.2,
+# BearSSL v0.6.1-tls13.2; the same commit as the one bearssl_tls pins.
+requires "nim >= 2.2.12",
+         "https://github.com/zystem/nim-bearssl#167852df633d8bdf8076a2365966fd10ed330b74",
+         # the TLS layer (gtls.c and its Nim side), pinned to a commit: 0.1.1
+         "https://github.com/zystem/nim-bearssl-tls#a49280b6666b84a1e53800fac637279a922cf25e",
+         "chronos >= 4.0.4"
 
 const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
                "tests/ttls.nim", "tests/tcodec.nim", "tests/tkeepalive.nim",
@@ -14,7 +20,7 @@ const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
                "tests/tlimits.nim", "tests/tclientlimits.nim", "tests/tasynclimits.nim", "tests/tchannelclose.nim", "tests/tipv6.nim",
                "tests/thandshake.nim", "tests/tconnage.nim", "tests/tconnageasync.nim",
                "tests/thealth.nim", "tests/thealthclient.nim", "tests/treflection.nim",
-               "tests/tretry.nim", "tests/teyeballs.nim", "tests/thostile.nim", "tests/tqueue.nim", "tests/tquota.nim", "tests/tpeerid.nim", "tests/tpeeridentity.nim", "tests/tmemory.nim", "tests/twipe.nim", "tests/tcryptoimpl.nim",
+               "tests/tretry.nim", "tests/teyeballs.nim", "tests/thostile.nim", "tests/tqueue.nim", "tests/tquota.nim", "tests/tpeeridentity.nim",
                "tests/tdeadline.nim",
                "tests/tinterceptors.nim", "tests/texamples.nim", "tests/tdocs.nim"]
 

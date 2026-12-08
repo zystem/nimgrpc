@@ -129,12 +129,12 @@ proc tlsRun(t: TlsConn; d: seq[byte]) =
 proc tTlsServer*(d: seq[byte]) =
   ## What a client may send to a server of this library.
   if d.len == 0: return
-  tlsRun(newServerTls(tlsConf(int(d[0] and 1))), d)
+  tlsRun(newServerTls(tlsConf(int(d[0] and 1)), grpcAlpn), d)
 
 proc tTlsClient*(d: seq[byte]) =
   ## What a server may send to a client of this library.
   if d.len == 0: return
-  tlsRun(newClientTls(tlsConf(2 + int(d[0] and 1)), "localhost"), d)
+  tlsRun(newClientTls(tlsConf(2 + int(d[0] and 1)), "localhost", grpcAlpn), d)
 
 # ------------------------------------------------------------------- seeds
 
@@ -188,8 +188,8 @@ proc h2ServerBytes(): seq[seq[byte]] =
 
 proc tlsFlights(mutual: bool): tuple[toServer, toClient: seq[byte]] =
   ## The two directions of a real handshake and one message, as the bytes cross the network.
-  let c = newClientTls(tlsConf(2 + int(mutual)), "localhost")
-  let s = newServerTls(tlsConf(int(mutual)))
+  let c = newClientTls(tlsConf(2 + int(mutual)), "localhost", grpcAlpn)
+  let s = newServerTls(tlsConf(int(mutual)), grpcAlpn)
   for _ in 0 ..< 50:
     let b = c.pullRecords()
     result.toServer.add b
