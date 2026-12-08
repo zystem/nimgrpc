@@ -143,7 +143,8 @@ Linux x86-64, `-d:release`, one thread (`tools/asyncload.nim`):
   sequences (read and write buffers and queues); about 5 KiB Nim objects (futures, streams,
   the connection); 2.8 KiB the nghttp2 session itself; 1 KiB each for the HPACK encoder
   and decoder tables. With TLS the connection grows to about 84 KiB, of which 40 KiB is
-  the BearSSL engine and its two record buffers (`gtls_conn`, `src/nimgrpc/tls/gtls.c`).
+  the BearSSL engine and its two record buffers (`gtls_conn`, `src/bearssl_tls/gtls.c` of the package bearssl_tls; since TLS 1.3 it also holds the
+  ALPN names of the connection, about 2 KiB more: not measured again).
   The frame buffer and the TLS record buffers are the two places to save memory.
   The connection reads straight from that buffer, with no buffer of its own.
 - The blocking server against this one, measured on 2026-11-17 (Linux x86-64, 32 cores,

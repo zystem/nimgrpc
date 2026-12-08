@@ -1425,7 +1425,7 @@ proc acceptLoop(s: ptr ServerObj) {.thread.} =
       c.policy = s.policy
       if s.tls != nil:
         try:
-          c.tls = newServerTls(s.tls)
+          c.tls = newServerTls(s.tls, grpcAlpn)
         except TlsError:
           client.close()
           continue
@@ -1529,7 +1529,7 @@ proc dial*(host: string; port: Port; tls: TlsConfig = nil; serverName = "";
   result.handshakeNs = limits.handshakeTimeoutMs.int64 * 1_000_000
   result.ka = keepalive
   if tls != nil:
-    result.tls = newClientTls(tls, if serverName.len > 0: serverName else: host)
+    result.tls = newClientTls(tls, if serverName.len > 0: serverName else: host, grpcAlpn)
   result.start()
 
 proc openStream*(c: Conn; headers: openArray[Header]; timeoutMs = -1): ClientStream =

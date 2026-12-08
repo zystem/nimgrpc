@@ -189,8 +189,8 @@ proc feed(t: TlsConn; data: seq[byte]) =
     rest = rest[n .. ^1]
 
 proc connect(cc, sc: TlsConfig): tuple[c, s: TlsConn] =
-  let c = newClientTls(cc, "localhost")
-  let s = newServerTls(sc)
+  let c = newClientTls(cc, "localhost", grpcAlpn)
+  let s = newServerTls(sc, grpcAlpn)
   for _ in 0 ..< 100:
     c.feed(s.pullRecords())
     s.feed(c.pullRecords())
@@ -222,7 +222,7 @@ suite "the client's certificate in the TLS engine":
 
   test "no certificate before the handshake is done, and none without mutual TLS":
     let sc = serverConfig(true)
-    let early = newServerTls(sc)
+    let early = newServerTls(sc, grpcAlpn)
     check early.peerCert().len == 0
     let plain = connect(clientConfig("alice"), serverConfig(false))
     plain.s.checkPeer()

@@ -801,7 +801,7 @@ proc dial*(host: string; port: Port; tls: TlsConfig = nil; serverName = "";
   c.handshakeMs = limits.handshakeTimeoutMs
   if tls != nil:
     try:
-      c.tls = newClientTls(tls, if serverName.len > 0: serverName else: host)
+      c.tls = newClientTls(tls, if serverName.len > 0: serverName else: host, grpcAlpn)
     except TlsError as e:
       await transp.closeWait()
       raise e
@@ -913,7 +913,7 @@ proc newAsyncStreamServer*(handler: AsyncStreamHandler; userData: pointer = nil;
       c.graceMs = s.limits.maxConnectionAgeGraceMs
       c.policy = s.policy
       setTcpKeepalive(cint(transp.fd), s.ka.tcpSecs)
-      if s.tls != nil: c.tls = newServerTls(s.tls)
+      if s.tls != nil: c.tls = newServerTls(s.tls, grpcAlpn)
     except CatchableError:
       await transp.closeWait()
       return

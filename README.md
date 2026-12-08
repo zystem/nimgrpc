@@ -18,7 +18,6 @@ Use it when:
 
 Do not use it when you need:
 
-- TLS 1.3: BearSSL has TLS 1.2 only;
 - client-side load balancing, xDS, gRPC-Web, or retries of calls the server has
   already started: none of these exist here ([docs/roadmap.md](docs/roadmap.md));
 - a platform other than Linux: the tests run on Linux x86-64 only, and nothing else has been run;
@@ -367,7 +366,8 @@ h2spec tests ([docs/h2spec.md](docs/h2spec.md)).
   adapters.
 - **TLS without I/O either.** BearSSL's engine is driven through four buffers
   under the connection lock (`nimgrpc/tls`), so TLS fits the same threading model.
-  TLS 1.2 only: BearSSL has no TLS 1.3.
+  TLS 1.3 and 1.2, 1.3 preferred: the package [bearssl_tls](https://github.com/zystem/nim-bearssl-tls)
+  on the fork of BearSSL that has TLS 1.3.
 - **ORC-safe FFI.** nghttp2 only ever sees raw `ptr` to objects the session owns;
   callbacks are `raises: []` and never let an exception reach C.
 
@@ -375,8 +375,9 @@ h2spec tests ([docs/h2spec.md](docs/h2spec.md)).
 
 Install with `nimble install nimgrpc` after building nghttp2 once, as below; `nimble uninstall nimgrpc` removes it.
 
-Dependencies: Nim 2.2.12 or later, [nim-bearssl](https://github.com/status-im/nim-bearssl)
-(`nimble install bearssl`; BearSSL is compiled from source, nothing to install),
+Dependencies: Nim 2.2.12 or later, [bearssl_tls](https://github.com/zystem/nim-bearssl-tls) and the
+fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl) it is built on (nimble installs
+both; BearSSL is compiled from source, nothing to install),
 zlib (`-lz`; `-d:zlibStatic` links `libz.a`) and nghttp2, linked statically. Build nghttp2 once:
 
 ```sh
@@ -390,8 +391,8 @@ cmake --build build -j && cmake --install build
 
 A different prefix is passed with `-d:nghttp2Prefix=/path`. The chronos API
 also needs chronos (`nimble install chronos`; it brings stew, results and
-httputils). Without nimble, point `NIM_BEARSSL` at a checkout of nim-bearssl
-(with its submodule) and `NIM_PATHS` at checkouts of nim-chronos, nim-stew,
+httputils). Without nimble, point `NIM_BEARSSL` at a checkout of the nim-bearssl fork
+(with its submodule) and `NIM_PATHS` at the `src` of a checkout of nim-bearssl-tls and at checkouts of nim-chronos, nim-stew,
 nim-results and nim-http-utils, separated by `:` (tested with chronos 4.4.1,
 stew 0.6.5, results 0.5.1, httputils 0.6.0).
 

@@ -14,7 +14,10 @@ in both directions ([interop.md](interop.md)). grpcurl: yes, with reflection
 (`tools/conformance.sh`). The health service is the standard `grpc.health.v1.Health` that
 Kubernetes' `grpc` probe and Envoy call; a run against a real Kubernetes or Envoy: not run.
 
-**TLS 1.3?** No. BearSSL has TLS 1.2 only. A peer that allows only TLS 1.3 cannot connect.
+**TLS 1.3?** Yes, since the move to the package bearssl_tls on the BearSSL fork with TLS 1.3: a
+connection uses 1.3 when the peer has it, else 1.2. `setVersions(tls13, tls13)` on the `TlsConfig`
+refuses peers without 1.3 (a client with that setting fails against every server for now: an
+error of the fork, reported on 2026-12-08; a server with it works).
 
 **gRPC-Web, HTTP/1.1, JSON transcoding?** No, and not planned ([roadmap.md](roadmap.md)). Put
 a proxy that does it in front.

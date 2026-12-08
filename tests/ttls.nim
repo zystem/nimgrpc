@@ -269,8 +269,8 @@ proc handshake(c, s: TlsConn) =
     if c.handshakeDone and s.handshakeDone: break
 
 proc connect(cc, sc: TlsConfig; name = "localhost"): tuple[c, s: TlsConn] =
-  let c = newClientTls(cc, name)
-  let s = newServerTls(sc)
+  let c = newClientTls(cc, name, grpcAlpn)
+  let s = newServerTls(sc, grpcAlpn)
   handshake(c, s)
   (c, s)
 
@@ -377,8 +377,8 @@ suite "a configuration shared between threads":
         var n = 0
         for _ in 0 ..< 400:
           let mine = j.m[].share            # this thread's own object
-          let c = newClientTls(mine, "localhost")
-          let s = newServerTls(j.s[].share)
+          let c = newClientTls(mine, "localhost", grpcAlpn)
+          let s = newServerTls(j.s[].share, grpcAlpn)
           handshake(c, s)
           if c.handshakeDone: inc n
         j.ok[] = n
@@ -458,7 +458,7 @@ suite "a TlsConfig is built, then in use":
     let sc = newTlsConfig()
     check raisesTlsError(proc () = sc.setIdentity(pem"server.pem", "not a key"))
     # the chain was not kept: the configuration still has no identity
-    check raisesTlsError(proc () = discard newServerTls(sc))
+    check raisesTlsError(proc () = discard newServerTls(sc, grpcAlpn))
 
   test "a setIdentity that fails keeps the identity that was there":
     let sc = tlsServerConfig(pem"server.pem", pem"server.key")
@@ -469,7 +469,7 @@ suite "a TlsConfig is built, then in use":
     let cc = newTlsConfig()
     check raisesTlsError(proc () = cc.addTrustedCa(
       pem"ca.pem" & "-----BEGIN CERTIFICATE-----\nAAAA\n-----END CERTIFICATE-----\n"))
-    check raisesTlsError(proc () = discard newClientTls(cc, "localhost"))   # still no anchor
+    check raisesTlsError(proc () = discard newClientTls(cc, "localhost", grpcAlpn))   # still no anchor
 
   test "once a connection is made from it the setters refuse, and the connection goes on":
     let sc = tlsServerConfig(pem"server.pem", pem"server.key")
@@ -543,7 +543,7 @@ suite "the peer is verified before data moves":
     let sc = tlsServerConfig(pem"server.pem", pem"server.key")
     let alert = @[0x15'u8, 0x03, 0x03, 0x00, 0x02, 0x02, 0x28]   # a fatal alert, handshake_failure
     for i in 0 ..< 200:
-      let s = newServerTls(sc)
+      let s = newServerTls(sc, grpcAlpn)
       s.feed(alert)
       check "peer sent fatal alert 40" in messageOf(proc () = s.checkPeer())
 
@@ -708,7 +708,7 @@ suite "the deny list":
 
   test "the list cannot change once the configuration is in use":
     let sc = server([])
-    discard newServerTls(sc)
+    discard newServerTls(sc, grpcAlpn)
     expect TlsError: sc.denyCertificate(fingerprintOf(pem"client.pem"))
 
   test "a gRPC call of a denied client fails, on a server that serves the others":
