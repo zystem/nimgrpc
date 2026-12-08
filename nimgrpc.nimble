@@ -9,6 +9,8 @@ installExt    = @["nim", "c"]
 # nim-bearssl from the fork with TLS 1.3 (zystem/BearSSL underneath), pinned to a commit.
 requires "nim >= 2.2.12",
          "https://github.com/zystem/nim-bearssl#33b8f42c6eb45944141e6885d6f1680ca8065f5b",
+         # the TLS layer (gtls.c and its Nim side), pinned to a commit
+         "https://github.com/zystem/nim-bearssl-tls#cbb35c0cadd413325309d853eee3c5abb7c7d62f",
          "chronos >= 4.0.4"
 
 const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
