@@ -4,6 +4,14 @@ The latest release is supported ([SECURITY.md](../SECURITY.md)). Read the notes 
 
 General steps: update the package (`nimble install nimgrpc@X.Y.Z` or the new commit); rebuild nghttp2 if [building.md](building.md) names a new version; regenerate the code of your `.proto` files with the new `protoc-gen-nim` (generated code and the library are versioned together); run your tests.
 
+## 0.10.0
+
+- **TLS 1.3**: a connection uses TLS 1.3 when the peer has it, else 1.2, as before. Nothing to change in a program that uses `tlsClientConfig`, `tlsServerConfig` and `dial` or a server; a peer with TLS 1.2 only still connects. `setVersions(min, max)` on a `TlsConfig` narrows the range (`setVersions(tls13, tls13)` refuses peers without 1.3).
+- **New dependencies**: the TLS layer is the package [bearssl_tls](https://github.com/zystem/nim-bearssl-tls) 0.1.1, and `bearssl` is the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl) 0.3.1.2 (BearSSL v0.6.1-tls13.2); both are pinned to a commit and nimble fetches them. chronos takes the same `bearssl`. A program that also depends on bearssl_tls (nim-kubeclient, for example) must use the same commit, a49280b: one program cannot hold two commits of one package. A program cannot link nimgrpc 0.9.0 and bearssl_tls together (both define the `gtls_*` functions); update nimgrpc first.
+- **Only for a program that uses the TLS engine directly** (`newClientTls`, `newServerTls` of `nimgrpc/tls/tls`): both now take the ALPN protocols; pass `grpcAlpn` for what they did before.
+- **A client without a certificate, at a server that requires one**: with TLS 1.3 the error is `TLS: peer sent fatal alert 116` (with 1.2 it stays `connection closed by peer`) ([troubleshooting.md](troubleshooting.md)).
+- **nghttp2, zlib**: unchanged (nghttp2 1.71.0 in the CI, the system's zlib). Advisories read on 2026-12-09: nghttp2 none after GHSA-6933-cjhr-5qg6 (fixed in 1.68.1); zlib none since 0.9.0; for BearSSL none since 0.9.0 was found by a web search.
+
 ## 0.9.0
 
 - **On arm64** (or any CPU but amd64) the blocking server and client of releases 0.3.0 to 0.8.0 do not compile; this one does. The number is 0.9 because of the two new defaults below.
