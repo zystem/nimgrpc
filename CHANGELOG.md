@@ -2,6 +2,8 @@
 
 ## Unreleased
 
+## 0.10.0 — 2026-12-09
+
 ### Changed
 - **TLS 1.3.** Connections use TLS 1.3 when the peer has it, else 1.2. BearSSL comes from the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl) 0.3.1.2 (BearSSL [zystem/BearSSL](https://github.com/zystem/BearSSL) v0.6.1-tls13.2, which has TLS 1.3), pinned to a commit; chronos uses the same package. A server that requires a client certificate and gets none under TLS 1.3 sends alert 116: the client reports `TLS: peer sent fatal alert 116` (with TLS 1.2 it is `connection closed by peer`).
 - **The TLS layer is a package of its own**, [bearssl_tls](https://github.com/zystem/nim-bearssl-tls) (`gtls.c`, the old `nimgrpc/tls/tls` and `nimgrpc/tls/peerid`), so that other programs use the same code. `nimgrpc/tls/tls` and `nimgrpc/tls/peerid` export it, and the names a program uses (`tlsClientConfig`, `TlsConfig`, `PeerIdentity`, ...) are the same. Changed: `newClientTls` and `newServerTls` take the ALPN protocols (`grpcAlpn`); new: `setVersions`, `TlsConn.version`, `TlsConn.alpn`. The tests of the engine alone (`tpeerid`, `tmemory`, `twipe`, `tcryptoimpl`) moved with it and run there. Run on 2026-12-08: the test suite here, 370 OK, 0 failed (388 before, less the 18 that moved); the package's own, all but one (below).
