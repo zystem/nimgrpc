@@ -1,3 +1,5 @@
+import std/os
+
 version       = "0.10.0"
 author        = "zystem"
 description   = "gRPC for Nim on top of nghttp2"
@@ -22,14 +24,26 @@ const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
                "tests/thealth.nim", "tests/thealthclient.nim", "tests/treflection.nim",
                "tests/tretry.nim", "tests/teyeballs.nim", "tests/thostile.nim", "tests/tqueue.nim", "tests/tquota.nim", "tests/tpeeridentity.nim",
                "tests/tdeadline.nim",
-               "tests/tinterceptors.nim", "tests/texamples.nim", "tests/tdocs.nim"]
+               "tests/tinterceptors.nim", "tests/texamples.nim", "tests/tdocs.nim", "tests/tjunitcheck.nim"]
 
 proc runAll(flags, tag: string) =
   # A separate nimcache per flag set: Nim reuses C objects across --passC changes.
-  # NIMGRPC_FLAGS adds compiler flags, as for lint (CI uses it to pick clang).
+  # NIMGRPC_FLAGS adds compiler flags (CI uses it to pick clang).
+  # Every test program also writes its results as JUnit XML to testresults/<tag>/<program>.xml
+  # (tests/junit.nim, added with --import); the exit code of a program stays its verdict, and
+  # tools/junitcheck.nim reads all the files at the end: a missing, unclosed, failed or skipped
+  # result is an error even when every exit code was 0.
+  let results = "testresults/" & tag
+  rmDir results
+  putEnv "NIMGRPC_JUNIT_DIR", results
+  var names: seq[string]
   for t in tests:
-    exec "nim c -r --hints:off --nimcache:nimcache/" & tag & " " & flags & " " &
-         getEnv("NIMGRPC_FLAGS") & " " & t
+    exec "nim c -r --hints:off --nimcache:nimcache/" & tag & " --path:tests --import:junit " &
+         flags & " " & getEnv("NIMGRPC_FLAGS") & " " & t
+    names.add splitFile(t).name
+  exec "nim c -r --hints:off --nimcache:nimcache/check " & getEnv("NIMGRPC_FLAGS") &
+       " tools/junitcheck.nim --junit " & results & "/junitcheck.xml " & results & " " &
+       names.join(" ")
 
 task test, "Run the unit tests":
   runAll("", "plain")
@@ -51,8 +65,9 @@ task lint, "Style (NEP-1) and warnings: nothing may be reported":
                 "src/nimgrpc/typed.nim", "src/nimgrpc/wkt.nim",
                 "src/protoc_gen_nim.nim"]
   for t in tests: files.add t
+  files.add "tests/junit.nim"
   for t in ["asyncbench", "asyncload", "blockserver", "fuzz", "libfuzz", "h2specasync", "h2specserver",
-            "hsbench", "tlsbench"]:
+            "hsbench", "tlsbench", "junitcheck"]:
     files.add "tools/" & t & ".nim"
   for e in ["hello", "interceptors", "greeter/server", "greeter/client", "greeter/async"]:
     files.add "examples/" & e & ".nim"
