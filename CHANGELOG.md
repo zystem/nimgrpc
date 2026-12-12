@@ -3,10 +3,10 @@
 ## Unreleased
 
 ### Fixed
-- Nothing to fix in the asynchronous client for a peer's reset: the note in 0.10.0 said it "still says `read error`: not changed, not run". It was run on 2026-12-12: chronos reports the reset as the end of the stream, so the client says `connection closed by peer`, as the blocking client does. The new test in `tests/tasynch2.nim` (a server that closes with a reset) checks the message; the file ran 40 times, x86-64 Linux, no failure. `read error` stays for other read errors. Not run: the same over TLS, and on macOS.
+- Nothing to fix in the asynchronous client for a peer's reset: the note in 0.10.0 said it "still says `read error`: not changed, not run". It was run on 2026-12-12: chronos reports the reset as the end of the stream, so the client says `connection closed by peer`, as the blocking client does. The new test in `tests/tasynch2.nim` (a server that closes with a reset) checks the message; the file ran 40 times, x86-64 Linux, no failure. `read error` stays for other read errors. The same over TLS (a server that resets after the ClientHello) says the same; its test is in the same file and the file ran 20 times, x86-64 Linux, no failure. Not run: macOS.
 
 ### Documentation
-- `docs/static-build.md`: the static musl client on arm64 was built and run on 2026-12-11 (854,960 bytes stripped, mTLS call and streaming call ok); before it was marked "not run".
+- `docs/static-build.md`: the static musl client on arm64 was built and run on 2026-12-11 (854,960 bytes stripped, mTLS call and streaming call ok); before it was marked "not run". The packed (`upx`) arm64 binary was built and run on 2026-12-12: 312,864 bytes, same calls ok. The recipe now has `-p:tests/gen`, which `examples/static_client.nim` needs for `grpc/testing/test_pb`.
 
 ### Added
 - **The tests write JUnit XML.** `nimble test`, `asan` and `tsan` write the results of every test program to `testresults/<mode>/<program>.xml` and read them back with `tools/junitcheck.nim`, which fails on a missing or unclosed file, a failed case or a skipped one, even when every program exited with 0; its own report is `junitcheck.xml` in the same directory. The CI keeps the files as an artifact. The new test `tests/tjunitcheck.nim` checks the checker. Run on 2026-12-10, x86-64: 381 cases in 31 programs, all in closed files; a program that quits with 0 inside a test is found by the checker. Not run: asan, tsan, arm64 and the CI artifact upload.
