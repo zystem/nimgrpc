@@ -29,7 +29,23 @@ above; Ubuntu 24.04, Nim 2.4.0):
 | x86-64 | 699,856 bytes |
 | arm64 | 724,072 bytes |
 
-The static musl build on arm64: not run.
+## Measured on arm64, static with musl (2026-12-11)
+
+Built by the recipe below on a Debian 13 arm64 virtual machine (QEMU emulation without KVM on an
+x86-64 host, 2 cores, 2 GB), musl 1.2.5, zlib 1.3.1, nghttp2 1.71.0, Nim 2.4.0 built from the
+release source (nim-lang.org has no arm64 binary), nimgrpc 0.10.0 with bearssl_tls 0.1.3 and
+nim-bearssl 0.3.1.4. `examples/static_client.nim`, `-d:release --opt:size`, stripped with
+`strip`:
+
+| Build | Size |
+|:---|---:|
+| static, musl 1.2.5, arm64 | 854,960 bytes |
+
+`file` says `ELF 64-bit LSB executable, ARM aarch64, statically linked`, and `ldd` says `not a dynamic
+executable`. The client made its mTLS call (against the interop server of this repository
+on x86-64, through an ssh tunnel to `127.0.0.1`), the gzip unary call and the client-streaming
+call, and printed `RSS 1096 KiB` and `ok 10 300`. Not run: the packed (`upx`) arm64 binary, a
+server built with musl, and the test suite on musl.
 
 ## Recipe
 

@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Documentation
+- `docs/static-build.md`: the static musl client on arm64 was built and run on 2026-12-11 (854,960 bytes stripped, mTLS call and streaming call ok); before it was marked "not run".
+
 ### Added
 - **The tests write JUnit XML.** `nimble test`, `asan` and `tsan` write the results of every test program to `testresults/<mode>/<program>.xml` and read them back with `tools/junitcheck.nim`, which fails on a missing or unclosed file, a failed case or a skipped one, even when every program exited with 0; its own report is `junitcheck.xml` in the same directory. The CI keeps the files as an artifact. The new test `tests/tjunitcheck.nim` checks the checker. Run on 2026-12-10, x86-64: 381 cases in 31 programs, all in closed files; a program that quits with 0 inside a test is found by the checker. Not run: asan, tsan, arm64 and the CI artifact upload.
 
