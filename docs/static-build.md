@@ -40,11 +40,13 @@ nim-bearssl 0.3.1.4. `examples/static_client.nim`, `-d:release --opt:size`, stri
 | Build | Size |
 |:---|---:|
 | static, musl 1.2.5, arm64 | 854,960 bytes |
+| the same, packed with `upx --best --lzma` (upx 4.2.4) | 312,864 bytes (36.59 %) |
 
 `file` says `ELF 64-bit LSB executable, ARM aarch64, statically linked`, and `ldd` says `not a dynamic
 executable`. The client made its mTLS call (against the interop server of this repository
 on x86-64, through an ssh tunnel to `127.0.0.1`), the gzip unary call and the client-streaming
-call, and printed `RSS 1096 KiB` and `ok 10 300`. Not run: the packed (`upx`) arm64 binary, a
+call, and printed `RSS 1096 KiB` and `ok 10 300`. The packed binary (built and run on 2026-12-12 in
+the same way, once) made the same calls and printed `RSS 1204 KiB` and `ok 10 300`. Not run: a
 server built with musl, and the test suite on musl.
 
 ## Recipe
@@ -72,7 +74,7 @@ cmake --build build -j && cmake --install build
 Then the program (BearSSL is compiled from source by nim-bearssl):
 
 ```sh
-nim c -d:release --opt:size \
+nim c -d:release --opt:size -p:tests/gen \
   --cc:gcc --gcc.exe:/opt/musl/bin/musl-gcc --gcc.linkerexe:/opt/musl/bin/musl-gcc \
   --passC:-I/opt/musl-deps/include --passL:-static \
   -d:nghttp2Prefix=/opt/musl-deps \
