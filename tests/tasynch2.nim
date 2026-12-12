@@ -442,3 +442,40 @@ suite "chronos client: a peer that resets the connection":
     run go()
     joinThread(th)
     snet.close(listener)
+
+  test "over TLS: a reset during the handshake is reported as the peer closing it":
+    # The same server, but the client speaks TLS: the reset comes after its ClientHello, while
+    # it waits for the ServerHello. `dial` returns before the handshake, so the error comes from the
+    # first request.
+    var listener = snet.newSocket()
+    snet.setSockOpt(listener, snet.OptReuseAddr, true)
+    snet.bindAddr(listener, Port(0), "127.0.0.1")
+    snet.listen(listener)
+    let port = snet.getLocalAddr(listener)[1]
+    proc resetter(l: ptr snet.Socket) {.thread.} =
+      try:
+        var peer: snet.Socket
+        snet.accept(l[], peer)
+        var buf: array[64, byte]
+        discard snet.recv(peer, buf[0].addr, buf.len)
+        var lg = posix.TLinger(l_onoff: 1, l_linger: 0)
+        discard posix.setsockopt(posix.SocketHandle(snet.getFd(peer)), posix.SOL_SOCKET, posix.SO_LINGER,
+                                 lg.addr, posix.SockLen(sizeof lg))
+        snet.close(peer)
+      except CatchableError: discard
+    var th: Thread[ptr snet.Socket]
+    createThread(th, resetter, listener.addr)
+    let cliConf = tlsClientConfig(readFile(currentSourcePath().parentDir / "certs" / "ca.pem"))
+    proc go(cliConf: TlsConfig) {.async.} =
+      try:
+        let c = await dial("127.0.0.1", port, cliConf, serverName = "localhost")
+        discard await c.request(port, "/a.B/C", "ping".toBytes, timeoutMs = 5000)
+        ck false
+        await c.close()
+      except CatchableError as e:
+        ck "connection closed by peer" in e.msg
+        if "connection closed by peer" notin e.msg:
+          {.cast(gcsafe).}: failures.add "the message was: " & e.msg
+    run go(cliConf)
+    joinThread(th)
+    snet.close(listener)
