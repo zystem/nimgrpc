@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Fixed
+- Nothing to fix in the asynchronous client for a peer's reset: the note in 0.10.0 said it "still says `read error`: not changed, not run". It was run on 2026-12-12: chronos reports the reset as the end of the stream, so the client says `connection closed by peer`, as the blocking client does. The new test in `tests/tasynch2.nim` (a server that closes with a reset) checks the message; the file ran 40 times, x86-64 Linux, no failure. `read error` stays for other read errors. Not run: the same over TLS, and on macOS.
+
 ### Documentation
 - `docs/static-build.md`: the static musl client on arm64 was built and run on 2026-12-11 (854,960 bytes stripped, mTLS call and streaming call ok); before it was marked "not run".
 

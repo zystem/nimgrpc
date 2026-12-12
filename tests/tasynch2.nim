@@ -405,3 +405,40 @@ suite "chronos h2 over TLS":
       await c.close()
     run go(s, cliConf)
     waitFor s.stop()
+
+suite "chronos client: a peer that resets the connection":
+  test "is reported as the peer closing it, not as a read error":
+    # The server reads the client's first bytes and closes with a reset (not a FIN), so the
+    # client, which is waiting for the server's settings, gets ECONNRESET from its read. The
+    # blocking client says "connection closed by peer" for it; this one has to say the same.
+    var listener = snet.newSocket()
+    snet.setSockOpt(listener, snet.OptReuseAddr, true)
+    snet.bindAddr(listener, Port(0), "127.0.0.1")
+    snet.listen(listener)
+    let port = snet.getLocalAddr(listener)[1]
+    proc resetter(l: ptr snet.Socket) {.thread.} =
+      try:
+        var peer: snet.Socket
+        snet.accept(l[], peer)
+        var buf: array[64, byte]
+        discard snet.recv(peer, buf[0].addr, buf.len)
+        var lg = posix.TLinger(l_onoff: 1, l_linger: 0)
+        discard posix.setsockopt(posix.SocketHandle(snet.getFd(peer)), posix.SOL_SOCKET, posix.SO_LINGER,
+                                 lg.addr, posix.SockLen(sizeof lg))
+        snet.close(peer)
+      except CatchableError: discard
+    var th: Thread[ptr snet.Socket]
+    createThread(th, resetter, listener.addr)
+    proc go() {.async.} =
+      let c = await dial("127.0.0.1", port)
+      try:
+        discard await c.request(port, "/a.B/C", "ping".toBytes, timeoutMs = 5000)
+        ck false                         # the call must fail
+      except CatchableError as e:
+        ck "connection closed by peer" in e.msg
+        if "connection closed by peer" notin e.msg:
+          {.cast(gcsafe).}: failures.add "the message was: " & e.msg
+      await c.close()
+    run go()
+    joinThread(th)
+    snet.close(listener)
