@@ -108,12 +108,11 @@ proc call(port: int; path = "/t.T/Echo"; tls: TlsConfig = nil; name = "";
   if dialed: ch.close()
 
 proc showsClosed(got: string) =
-  ## The peer closed the connection: which of the two texts a client gets depends on whether
-  ## it was reading or writing at that moment (the second was seen in CI under AddressSanitizer).
+  ## The peer closed the connection: a read and a write that meet the close say the same.
   checkpoint got
   check got.startsWith("scUnavailable")
-  check "connection closed by peer" in got or "write error" in got
-  check "connection closed by peer" in page and "`write error` when this side was sending" in page
+  check "connection closed by peer" in got
+  check "connection closed by peer" in page and "`write error`" in page
 
 proc freePort(): int =
   let s = newSocket()

@@ -192,3 +192,37 @@ suite "a peer that resets the connection":
     check "connection closed by peer" in msg
     c.close()
     listener.close()
+
+  test "a client that writes into the reset says the same, however the race goes":
+    # The reader and the writer can each meet the reset first; a write that fails with
+    # ECONNRESET or EPIPE must say what a read does. A body of 60 KB makes the client write for
+    # a while after the server has gone.
+    for round in 0 ..< 100:
+      var listener = newSocket()
+      listener.setSockOpt(OptReuseAddr, true)
+      listener.bindAddr(Port(0), "127.0.0.1")
+      listener.listen()
+      let port = listener.getLocalAddr()[1]
+      proc resetter(l: ptr Socket) {.thread.} =
+        try:
+          var peer: Socket
+          l[].accept(peer)
+          var buf: array[64, byte]
+          discard peer.recv(buf[0].addr, buf.len)
+          var lg = TLinger(l_onoff: 1, l_linger: 0)
+          discard setsockopt(peer.getFd, SOL_SOCKET, SO_LINGER, lg.addr, SockLen(sizeof lg))
+          peer.close()
+        except CatchableError: discard
+      var th: Thread[ptr Socket]
+      createThread(th, resetter, listener.addr)
+      let c = dial("127.0.0.1", port)
+      var msg = "no error"
+      try:
+        discard c.request(reqHeaders(port, "/a.B/C"), newSeq[byte](60_000), timeoutMs = 5000)
+      except CatchableError as e:
+        msg = e.msg
+      joinThread(th)
+      checkpoint msg
+      check "connection closed by peer" in msg
+      c.close()
+      listener.close()
