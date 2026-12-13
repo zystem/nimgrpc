@@ -443,6 +443,43 @@ suite "chronos client: a peer that resets the connection":
     joinThread(th)
     snet.close(listener)
 
+  test "a client that writes into the reset says the same, however the race goes":
+    # The reader and the writer can each meet the reset first; a write that fails with
+    # ECONNRESET or EPIPE must say what a read does. A body of 60 KB makes the client write for
+    # a while after the server has gone.
+    for round in 0 ..< 100:
+      var listener = snet.newSocket()
+      snet.setSockOpt(listener, snet.OptReuseAddr, true)
+      snet.bindAddr(listener, Port(0), "127.0.0.1")
+      snet.listen(listener)
+      let port = snet.getLocalAddr(listener)[1]
+      proc resetter(l: ptr snet.Socket) {.thread.} =
+        try:
+          var peer: snet.Socket
+          snet.accept(l[], peer)
+          var buf: array[64, byte]
+          discard snet.recv(peer, buf[0].addr, buf.len)
+          var lg = posix.TLinger(l_onoff: 1, l_linger: 0)
+          discard posix.setsockopt(posix.SocketHandle(snet.getFd(peer)), posix.SOL_SOCKET, posix.SO_LINGER,
+                                   lg.addr, posix.SockLen(sizeof lg))
+          snet.close(peer)
+        except CatchableError: discard
+      var th: Thread[ptr snet.Socket]
+      createThread(th, resetter, listener.addr)
+      proc go() {.async.} =
+        let c = await dial("127.0.0.1", port)
+        try:
+          discard await c.request(port, "/a.B/C", newSeq[byte](60_000), timeoutMs = 5000)
+          ck false
+        except CatchableError as e:
+          ck "connection closed by peer" in e.msg
+          if "connection closed by peer" notin e.msg:
+            {.cast(gcsafe).}: failures.add "the message was: " & e.msg
+        await c.close()
+      run go()
+      joinThread(th)
+      snet.close(listener)
+
   test "over TLS: a reset during the handshake is reported as the peer closing it":
     # The same server, but the client speaks TLS: the reset comes after its ClientHello, while
     # it waits for the ServerHello. `dial` returns before the handshake, so the error comes from the

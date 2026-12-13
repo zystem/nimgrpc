@@ -363,8 +363,17 @@ proc writerLoop(c: AsyncH2Conn) {.async: (raises: []).} =
     if c.outQ.len == 0: break       # closed and drained
     let chunk = c.outQ.popFirst()
     var ok = true
+    var gone = false                    # the peer closed the connection (see `readerLoop`)
     try:
-      ok = (await c.transp.write(chunk)) == chunk.len
+      let n = await c.transp.write(chunk)
+      ok = n == chunk.len
+      # chronos answers a reset or a broken pipe with 0 bytes written, no exception. That is the
+      # peer closing the connection, as it is for a read: which of the reader and the writer
+      # meets it first depends on timing, so both say the same.
+      gone = n == 0
+    except TransportOsError as e:
+      ok = false
+      gone = e.code == ECONNRESET or e.code == EPIPE
     except CatchableError:
       ok = false
     c.outQBytes -= chunk.len
@@ -379,7 +388,7 @@ proc writerLoop(c: AsyncH2Conn) {.async: (raises: []).} =
       c.notifyRoom()
     else:
       c.abortive = true
-      c.fail("write error")
+      c.fail(if gone: "connection closed by peer" else: "write error")
       c.outQ.clear()
       c.outQBytes = 0
   # Everything is out. Closing a socket that holds bytes we have not read makes the kernel

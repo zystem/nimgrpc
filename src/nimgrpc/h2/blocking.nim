@@ -763,10 +763,14 @@ proc writerLoop(c: ptr ConnObj) =
       release(c.lock)
       var off = 0
       var ok = true
+      var gone = false                  # the peer closed the connection (see `readerLoop`)
       while off < chunk.len:
         let k = try: c.sock.send(chunk[off].unsafeAddr, chunk.len - off)
                 except CatchableError: -1
         if k <= 0:
+          if k < 0:
+            let e = osLastError().int
+            gone = e == ECONNRESET or e == EPIPE
           ok = false
           break
         off += k
@@ -780,7 +784,7 @@ proc writerLoop(c: ptr ConnObj) =
           c.queueOutputLocked()
         except CatchableError as e: c.failLocked(e.msg)
       else:
-        c.failLocked("write error")
+        c.failLocked(if gone: "connection closed by peer" else: "write error")
         c.outQ.clear()
         c.outQBytes = 0
       release(c.lock)
