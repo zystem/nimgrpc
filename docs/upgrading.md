@@ -4,6 +4,12 @@ The latest release is supported ([SECURITY.md](../SECURITY.md)). Read the notes 
 
 General steps: update the package (`nimble install nimgrpc@X.Y.Z` or the new commit); rebuild nghttp2 if [building.md](building.md) names a new version; regenerate the code of your `.proto` files with the new `protoc-gen-nim` (generated code and the library are versioned together); run your tests.
 
+## 0.10.1
+
+- **Nothing to change in a program.** The pins of `bearssl` and `bearssl_tls` are the same as in 0.10.0.
+- **The text of one error**: a write that ends with a reset or a broken pipe now says `connection closed by peer`, in the blocking and in the asynchronous client, where it could say `write error` by timing. A program that compares the text should look for the first; `write error` stays for other failures ([troubleshooting.md](troubleshooting.md)).
+- **The tests write JUnit XML** (`testresults/<mode>/`); only for the people who run `nimble test`.
+
 ## 0.10.0
 
 - **TLS 1.3**: a connection uses TLS 1.3 when the peer has it, else 1.2, as before. Nothing to change in a program that uses `tlsClientConfig`, `tlsServerConfig` and `dial` or a server; a peer with TLS 1.2 only still connects. `setVersions(min, max)` on a `TlsConfig` narrows the range (`setVersions(tls13, tls13)` refuses peers without 1.3).
