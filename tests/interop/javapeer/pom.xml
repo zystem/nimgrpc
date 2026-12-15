@@ -6,6 +6,28 @@
   <artifactId>javapeer</artifactId>
   <version>1</version>
   <packaging>pom</packaging>
+  <!-- grpc-interop-testing pulls in versions with published advisories (jackson-core
+       GHSA-7hhh-6rmp-j9qf and GHSA-p6pp-m3f8-5c89, guava GHSA-xxph-c9ww-hj94, opentelemetry-api
+       GHSA-ccrj-gw8r-854m); these are the fixed ones. Test-only, never shipped. -->
+  <dependencyManagement>
+    <dependencies>
+      <dependency>
+        <groupId>com.fasterxml.jackson.core</groupId>
+        <artifactId>jackson-core</artifactId>
+        <version>2.22.3</version>
+      </dependency>
+      <dependency>
+        <groupId>com.google.guava</groupId>
+        <artifactId>guava</artifactId>
+        <version>33.7.2-jre</version>
+      </dependency>
+      <dependency>
+        <groupId>io.opentelemetry</groupId>
+        <artifactId>opentelemetry-api</artifactId>
+        <version>1.67.0</version>
+      </dependency>
+    </dependencies>
+  </dependencyManagement>
   <dependencies>
     <dependency>
       <groupId>io.grpc</groupId>
