@@ -19,6 +19,7 @@ a **how-to** does one task, a **reference** is complete and dry, an **explanatio
 | [supported-versions.md](supported-versions.md) | reference | which versions of the library, Nim and the dependencies, and which platforms |
 | [interop.md](interop.md) | reference | the interop cases against grpc-go and grpc-java and how to run them |
 | [h2spec.md](h2spec.md) | reference | the h2spec results and the known failures |
+| [fuzzing.md](fuzzing.md) | reference | the fuzz targets, what each checks, the committed corpus, how to run one and add an input |
 | [security-requirements.md](security-requirements.md) | reference | what a user can and cannot expect in security |
 | [security-policies.md](security-policies.md) | reference | the rules the project holds itself to |
 | [audits/README.md](audits/README.md) | reference | the security reviews and what became of their findings |

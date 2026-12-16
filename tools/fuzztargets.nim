@@ -1,7 +1,7 @@
 ## The parsers the fuzzers feed and the seeds they start from, shared by tools/fuzz.nim (a
 ## mutation fuzzer) and tools/libfuzz.nim (a coverage-guided one, libFuzzer).
 
-import std/os
+import std/[os, strutils]
 import nimgrpc/[wire, status, protobuf]
 import nimgrpc/compress/gzip
 import nimgrpc/h2/session
@@ -34,17 +34,45 @@ proc tGzip*(d: seq[byte]) =
   try: discard gzipDecompress(d, 1 shl 20)
   except GrpcError: discard
 
-proc tEverything*(d: seq[byte]) =
-  try: discard Everything.decode(d)
-  except ProtobufError: discard
+proc cycle[T](d: seq[byte]) =
+  ## Decode, encode, decode again, encode again: what the library wrote it can read, and it
+  ## writes the same bytes the second time. Bytes that do not decode are only an error to skip.
+  var m: T
+  try: m = T.decode(d)
+  except ProtobufError: return
+  let first = m.encode
+  let second = T.decode(first).encode      # a ProtobufError here is a finding
+  doAssert first == second, $T & ": encode, decode, encode gave other bytes"
 
-proc tLegacy*(d: seq[byte]) =
-  try: discard Legacy.decode(d)
-  except ProtobufError: discard
+proc tEverything*(d: seq[byte]) = cycle[Everything](d)
 
-proc tWkt*(d: seq[byte]) =
-  try: discard Event.decode(d)
-  except ProtobufError: discard
+proc tLegacy*(d: seq[byte]) = cycle[Legacy](d)
+
+proc tWkt*(d: seq[byte]) = cycle[Event](d)
+
+proc tTimeout*(d: seq[byte]) =
+  ## The grpc-timeout header value: the parser never raises, and a value it accepts survives
+  ## encodeTimeout (at most 8 digits and a unit, never shorter, rounded up by less than a minute, and cut to the longest the header holds).
+  var v = newString(d.len)
+  if d.len > 0: copyMem(v[0].addr, d[0].unsafeAddr, d.len)
+  let ms = parseTimeout(v)
+  doAssert ms >= -1
+  if ms >= 0:
+    let e = encodeTimeout(ms)
+    doAssert e.len >= 2 and e.len <= 9, "encodeTimeout is longer than 8 digits and a unit"
+    let back = parseTimeout(e)
+    # 99999999M, about 190 years, is the most the header can hold: a longer time is cut to it
+    const longest = 99_999_999 * 60_000
+    doAssert back >= min(ms, longest) and (ms > longest or back - ms < 60_000),
+      "encodeTimeout changed the time"
+
+proc tStatusMsg*(d: seq[byte]) =
+  ## The grpc-message value: decoding is lenient and never raises, and what encodeStatusMessage
+  ## wrote decodeStatusMessage gives back, whatever the bytes were.
+  var v = newString(d.len)
+  if d.len > 0: copyMem(v[0].addr, d[0].unsafeAddr, d.len)
+  discard decodeStatusMessage(v)
+  doAssert decodeStatusMessage(encodeStatusMessage(v)) == v
 
 var splitAt* = 0   ## set by the driver: where the h2 input is cut into two reads
 
@@ -136,6 +164,32 @@ proc tTlsClient*(d: seq[byte]) =
   if d.len == 0: return
   tlsRun(newClientTls(tlsConf(2 + int(d[0] and 1)), "localhost", grpcAlpn), d)
 
+const allTargets* = ["frames", "gzip", "everything", "legacy", "wkt", "timeout", "statusmsg",
+                      "h2server", "h2client", "tlsserver", "tlsclient"]
+
+proc runTarget*(target: string; d: seq[byte]) =
+  ## One input of the corpus (fuzz/corpus/TARGET/) through its target, the way tools/libfuzz.nim
+  ## feeds it: the h2 and tls targets read the first two bytes as the place where their input is
+  ## cut into two reads. A finding is an exception that escapes, or a failed assertion.
+  case target
+  of "frames": tFrames(d)
+  of "gzip": tGzip(d)
+  of "everything": tEverything(d)
+  of "legacy": tLegacy(d)
+  of "wkt": tWkt(d)
+  of "timeout": tTimeout(d)
+  of "statusmsg": tStatusMsg(d)
+  of "h2server", "h2client", "tlsserver", "tlsclient":
+    let need = if target.startsWith("tls"): 3 else: 2
+    if d.len >= need:
+      splitAt = d[0].int shl 8 or d[1].int
+      case target
+      of "h2server": tH2Server(d[2 .. ^1])
+      of "h2client": tH2Client(d[2 .. ^1])
+      of "tlsserver": tTlsServer(d[2 .. ^1])
+      else: tTlsClient(d[2 .. ^1])
+  else: quit "unknown target " & target
+
 # ------------------------------------------------------------------- seeds
 
 proc framed(msg: seq[byte]; flag = 0'u8): seq[byte] =
@@ -222,6 +276,13 @@ proc seedsFor*(target: string): seq[seq[byte]] =
   of "everything": result = @[every, @[], nestedGroups(99), nestedGroups(101)]
   of "legacy": result = @[bytesOf(readFile(protoDir / "legacy.bin")), @[]]
   of "wkt": result = @[bytesOf(readFile(protoDir / "wkt.bin")), @[]]
+  of "timeout":
+    for v in ["10S", "1500m", "99999999H", "99999999M", "0n", "1u", "7M", "12345678S", "1", "S", "1x", "12345678901"]:
+      result.add bytesOf(v)
+  of "statusmsg":
+    for v in ["", "plain", "50%25 done", "%E2%9C%93 caf%C3%A9", "%", "%4", "%zz", "a%0Ab",
+              encodeStatusMessage("tab\there, 100% \xff\x00 \"q\"")]:
+      result.add bytesOf(v)
   of "h2server": result = h2ClientBytes()
   of "h2client": result = h2ServerBytes()
   of "tlsserver", "tlsclient":
