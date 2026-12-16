@@ -3,6 +3,7 @@ nimcache/
 # compiled test and tool binaries (files without an extension)
 /tests/*
 !/tests/*.nim
+!/tests/*.py
 !/tests/interop/
 !/tests/certs/
 /tests/interop/*
