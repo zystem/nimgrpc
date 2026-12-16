@@ -2,7 +2,7 @@
 ## Protobuf decoding (several message types) and the HTTP/2 session.
 ##
 ##   fuzz TARGET SECONDS [SEED] [OUTDIR]
-##   TARGET: frames | gzip | everything | legacy | wkt | h2server | h2client | tlsserver | tlsclient | all
+##   TARGET: frames | gzip | everything | legacy | wkt | timeout | statusmsg | h2server | h2client | tlsserver | tlsclient | all
 ##
 ## Seeds are valid inputs (the fixtures of tests/proto, framed messages, the
 ## bytes a real client session emits); each round mutates one (bit flips,
@@ -70,6 +70,8 @@ proc run(target: string; seconds: int; seed: int64; outDir: string) =
       of "everything": tEverything(input)
       of "legacy": tLegacy(input)
       of "wkt": tWkt(input)
+      of "timeout": tTimeout(input)
+      of "statusmsg": tStatusMsg(input)
       of "h2client": tH2Client(input)
       of "tlsserver": tTlsServer(input)
       of "tlsclient": tTlsClient(input)
@@ -94,7 +96,7 @@ when isMainModule:
   let seed = if paramCount() >= 3: parseBiggestInt(paramStr(3)) else: int64(epochTime())
   let outDir = if paramCount() >= 4: paramStr(4) else: "fuzz-out"
   if target == "all":
-    for t in ["frames", "gzip", "everything", "legacy", "wkt", "h2server", "h2client", "tlsserver", "tlsclient"]:
+    for t in allTargets:
       run(t, secs, seed, outDir)
   else:
     run(target, secs, seed, outDir)

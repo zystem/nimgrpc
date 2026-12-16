@@ -11,7 +11,7 @@ import subprocess
 import sys
 import zipfile
 
-TARGETS = ["frames", "gzip", "everything", "legacy", "wkt",
+TARGETS = ["frames", "gzip", "everything", "legacy", "wkt", "timeout", "statusmsg",
            "h2server", "h2client", "tlsserver", "tlsclient"]
 
 
@@ -57,6 +57,9 @@ def main():
         with zipfile.ZipFile(out / f"{t}_seed_corpus.zip", "w") as z:
             for f in sorted(seeds.iterdir()):
                 z.write(f, f.name)
+            # the committed corpus: the seeds and the inputs that once made a target fail
+            for f in sorted((src / "fuzz" / "corpus" / t).iterdir()):
+                z.write(f, "committed-" + f.name)
 
 
 if __name__ == "__main__":

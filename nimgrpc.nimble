@@ -24,7 +24,7 @@ const tests = ["tests/th2session.nim", "tests/tblocking.nim", "tests/tgrpc.nim",
                "tests/thealth.nim", "tests/thealthclient.nim", "tests/treflection.nim",
                "tests/tretry.nim", "tests/teyeballs.nim", "tests/thostile.nim", "tests/tqueue.nim", "tests/tquota.nim", "tests/tpeeridentity.nim",
                "tests/tdeadline.nim",
-               "tests/tinterceptors.nim", "tests/texamples.nim", "tests/tdocs.nim", "tests/tjunitcheck.nim"]
+               "tests/tinterceptors.nim", "tests/texamples.nim", "tests/tdocs.nim", "tests/tfuzzcorpus.nim", "tests/tjunitcheck.nim"]
 
 proc runAll(flags, tag: string) =
   # A separate nimcache per flag set: Nim reuses C objects across --passC changes.

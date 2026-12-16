@@ -26,6 +26,8 @@ proc LLVMFuzzerTestOneInput(data: ptr UncheckedArray[byte]; size: csize_t): cint
     elif fuzzTarget == "everything": tEverything(d)
     elif fuzzTarget == "legacy": tLegacy(d)
     elif fuzzTarget == "wkt": tWkt(d)
+    elif fuzzTarget == "timeout": tTimeout(d)
+    elif fuzzTarget == "statusmsg": tStatusMsg(d)
     elif fuzzTarget == "h2server" or fuzzTarget == "h2client":
       # the first two bytes say where the input is cut into two reads
       if d.len >= 2:
