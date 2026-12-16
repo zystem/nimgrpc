@@ -1,0 +1,3 @@
+# ClusterFuzzLite: the same libFuzzer targets as tools/libfuzz.sh, run on every pull request.
+# There is no Nim here; the targets are Nim compiled to C with clang, so the language is c++.
+language: c++
