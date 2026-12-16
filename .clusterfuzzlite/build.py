@@ -26,10 +26,15 @@ def main():
     cc = os.environ.get("CC") or "clang"
     os.chdir(src)
     # nghttp2 and zlib with the sanitizers, so that the coverage reaches into them
-    env = dict(os.environ, CLANG=cc)
+    env = dict(os.environ, CLANG=cc, FUZZ_SAN=os.environ["SANITIZER"])
     run(["tools/build-nghttp2.sh"], env=dict(env, FUZZ="1"))
     run(["tools/build-zlib-fuzz.sh"], env=env)
-    san = "fuzzer-no-link,address,undefined"
+    # ClusterFuzzLite wants a build with the one sanitizer it asks for (bad_build_check refuses an
+    # ASan build that has UBSan too, and the other way round), libraries included
+    sanitizer = os.environ["SANITIZER"]
+    if sanitizer not in ("address", "undefined"):
+        raise SystemExit(f"SANITIZER={sanitizer}: only address and undefined are supported")
+    san = f"fuzzer-no-link,{sanitizer}"
     extra = [f"-d:nghttp2Prefix={src}/deps/nghttp2-fuzz",
              "-d:zlibStatic", f"-d:zlibLib={src}/deps/zlib-fuzz/lib/libz.a"]
     # the seed maker is a tool, not a target: built plain, like tools/libfuzz.sh does, with an
@@ -44,7 +49,7 @@ def main():
         run(["nim", "c", "-d:useMalloc", "--debugger:native", "--hints:off", "--cc:clang",
              "--noMain:on", f"--clang.exe:{cc}", f"--clang.linkerexe:{cc}", f"-d:fuzzTarget={t}",
              f"--passC:-fsanitize={san} -fno-sanitize=function",
-             f"--passL:-fsanitize=fuzzer,address,undefined",
+             f"--passL:-fsanitize=fuzzer,{sanitizer}",
              f"--nimcache:nimcache/cflite-{t}", *extra, f"-o:{out / t}", "tools/libfuzz.nim"])
         seeds = pathlib.Path(f"/tmp/seeds-{t}")
         seeds.mkdir(exist_ok=True)

@@ -13,7 +13,7 @@ prefix=${1:-$root/deps/zlib-fuzz}
 case $prefix in /*) ;; *) prefix=$(pwd)/$prefix ;; esac
 CC=${CLANG:-$(command -v clang || command -v clang-18)}
 export CC
-export CFLAGS="-O1 -g -fPIC -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=function"
+export CFLAGS="-O1 -g -fPIC -fsanitize=fuzzer-no-link,${FUZZ_SAN:-address,undefined} -fno-sanitize=function"
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 cd "$work"
