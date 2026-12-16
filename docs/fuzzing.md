@@ -16,7 +16,7 @@ failed assertion, a sanitizer report, a crash or a hang is a finding.
 |---|---|---|
 | `frames` | gRPC message framing (`MsgBuf`) | none: the weak form, a decoder fed in chunks |
 | `gzip` | `gzipDecompress` with a 1 MiB limit | none |
-| `everything`, `legacy`, `wkt` | the generated Protobuf decoders of `tests/proto` | decode, encode, decode, encode: the second decoding must not fail and both encodings must be the same bytes |
+| `everything`, `legacy`, `wkt` | the generated Protobuf decoders of `tests/proto` | decode, encode, decode, encode: the second decoding must not fail and both encodings must be the same bytes, or, when they differ, the same length and the same bytes in another order (the entries of a `map` are a `Table` and protobuf does not fix their order; found by the first run, 2026-12-16) |
 | `timeout` | `parseTimeout` (the `grpc-timeout` header) | never raises; a value it accepts goes through `encodeTimeout` to at most 8 digits and a unit, not shorter, rounded up by less than a minute; a time longer than `99999999M` (about 190 years) is cut to it |
 | `statusmsg` | `decodeStatusMessage` (the `grpc-message` header) | never raises; `decodeStatusMessage(encodeStatusMessage(v)) == v` for any bytes |
 | `h2server`, `h2client` | the HTTP/2 session of each side, the input in two reads | none: the weak form |

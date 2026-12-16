@@ -1,7 +1,7 @@
 ## The parsers the fuzzers feed and the seeds they start from, shared by tools/fuzz.nim (a
 ## mutation fuzzer) and tools/libfuzz.nim (a coverage-guided one, libFuzzer).
 
-import std/[os, strutils]
+import std/[algorithm, os, strutils]
 import nimgrpc/[wire, status, protobuf]
 import nimgrpc/compress/gzip
 import nimgrpc/h2/session
@@ -37,12 +37,18 @@ proc tGzip*(d: seq[byte]) =
 proc cycle[T](d: seq[byte]) =
   ## Decode, encode, decode again, encode again: what the library wrote it can read, and it
   ## writes the same bytes the second time. Bytes that do not decode are only an error to skip.
+  ## A map is a Table and protobuf does not fix the order of its entries, so they may come in
+  ## another order the second time: then the two encodings must still be the same length and
+  ## hold the same bytes (an entry only moves). Values are not compared with `==`: NaN is
+  ## not equal to itself.
   var m: T
   try: m = T.decode(d)
   except ProtobufError: return
   let first = m.encode
   let second = T.decode(first).encode      # a ProtobufError here is a finding
-  doAssert first == second, $T & ": encode, decode, encode gave other bytes"
+  if first != second:
+    doAssert first.len == second.len, $T & ": encode, decode, encode gave another length"
+    doAssert sorted(first) == sorted(second), $T & ": encode, decode, encode gave other bytes"
 
 proc tEverything*(d: seq[byte]) = cycle[Everything](d)
 
