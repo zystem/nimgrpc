@@ -4,6 +4,7 @@
 # Without PREFIX it goes to deps/nghttp2 in this repository, where config.nims finds it, so no
 # root is needed and nothing outside the repository changes. Needs curl, tar with xz, cmake,
 # a C compiler and sha256sum.
+# FUZZ_SAN (default address,undefined) picks the sanitizers, for a build with one of them only.
 # With FUZZ=1 it builds the copy for coverage-guided fuzzing (tools/libfuzz.sh): clang, with
 # -fsanitize=fuzzer-no-link,address,undefined (not "function": Nim names the types of the callbacks it passes differently), to deps/nghttp2-fuzz unless PREFIX is given.
 set -eu
@@ -14,7 +15,7 @@ if [ "${FUZZ:-0}" = 1 ]; then
   prefix=${1:-$root/deps/nghttp2-fuzz}
   CC=${CLANG:-$(command -v clang || command -v clang-18)}
   export CC
-  export CFLAGS="-O1 -g -fsanitize=fuzzer-no-link,address,undefined -fno-sanitize=function"
+  export CFLAGS="-O1 -g -fsanitize=fuzzer-no-link,${FUZZ_SAN:-address,undefined} -fno-sanitize=function"
 else
   prefix=${1:-$root/deps/nghttp2}
 fi
