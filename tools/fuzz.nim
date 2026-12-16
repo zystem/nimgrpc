@@ -54,8 +54,12 @@ proc run(target: string; seconds: int; seed: int64; outDir: string) =
   var rng = initRand(seed)
   let seeds = seedsFor(target)
   createDir outDir
+  # tools/fuzzrun.py reads these two lines: where a run stopped, and how long and how many
+  echo "running ", target
+  flushFile stdout
   var cur = open(outDir / ("current-" & target & ".bin"), fmWrite)
-  let until = epochTime() + seconds.float
+  let started = epochTime()
+  let until = started + seconds.float
   var rounds = 0
   while epochTime() < until:
     for _ in 0 ..< 200:
@@ -80,7 +84,9 @@ proc run(target: string; seconds: int; seed: int64; outDir: string) =
   cur.close()
   # nothing crashed: drop the scratch file
   removeFile outDir / ("current-" & target & ".bin")
-  echo target, ": ", rounds, " inputs, no finding (seed ", seed, ")"
+  echo target, ": ", rounds, " inputs, no finding (seed ", seed, ", ",
+    formatFloat(epochTime() - started, ffDecimal, 1), " s)"
+  flushFile stdout
 
 when isMainModule:
   if paramCount() == 3 and paramStr(1) == "seeds":

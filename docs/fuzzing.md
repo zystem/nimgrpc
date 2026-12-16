@@ -47,6 +47,38 @@ It builds the target with clang and libFuzzer, runs it for 60 seconds and keeps 
 means no finding. It needs clang; nghttp2 and zlib built with the sanitizers make the coverage
 reach into them (`FUZZ=1 tools/build-nghttp2.sh`, `tools/build-zlib-fuzz.sh`).
 
+## The result as JUnit XML
+
+`tools/fuzzrun.py` runs one of the two fuzzers and writes what happened as JUnit XML, as the test
+programs do; the weekly workflow runs the fuzzers through it.
+
+```bash
+tools/fuzzrun.py libfuzz timeout 60        # tools/libfuzz.sh; fuzz-out/junit-libfuzz-timeout.xml
+tools/fuzzrun.py mutation all 60           # tools/fuzz.sh;    fuzz-out/junit-mutation-all.xml
+```
+
+It prints the output of the fuzzer as it comes, copies it to `fuzz-out/KIND-TARGET.log`, and ends
+with a line such as `fuzzrun: 1 case(s), 0 not passed; fuzz-out/junit-libfuzz-timeout.xml`. The exit
+code is the verdict (0, or 1 when a case did not pass) and the XML says why.
+
+A case is one target. It has the properties `requested_seconds`, `executions`, `seed` (mutation) or
+`executions_per_second`, `corpus_files` and `exit_code` (libFuzzer). Its `time` is the time the
+fuzzer says it ran (`Done N runs in S second(s)`, or the time printed by `tools/fuzz.nim`), not the
+wall clock of the job, so a run that was cut short is seen. A case fails when:
+
+| What | Why it is a failure |
+|---|---|
+| the fuzzer exits with a code other than 0 | a sanitizer report, a crash, a hang or an out-of-memory input |
+| a `crash-*`, `timeout-*`, `oom-*` or `leak-*` file is left in `fuzz-out/` | a finding, even if the exit code was 0 |
+| no run is reported (0 executions, or no statistics) | a fuzzer that did nothing is not a pass |
+| it ran 3 seconds or more less than asked | the hours that did not run are not counted |
+| a target of the mutation run did not start | the case is `skipped`; the target before it stopped the run |
+
+After the run the workflow reads the file with `tools/junitcheck.nim` (a missing, unclosed, failed
+or skipped result is a failure) and keeps it as the artifact `fuzz-results` (mutation) or
+`libfuzz-results-TARGET`, 90 days. `tests/tfuzzrun.nim` checks the parsed XML of eight situations
+with a stand-in fuzzer, `tests/fakefuzz.py`.
+
 ## When a target finds something
 
 1. Copy the input into `fuzz/corpus/TARGET/regress-WHAT-IT-WAS`.
@@ -62,5 +94,5 @@ Never a suppression, a lower timeout or `-detect_leaks=0` to make a run green.
 | Run | When | Targets | Result |
 |---|---|---|---|
 | ClusterFuzzLite, `.github/workflows/cflite_pr.yml` | every pull request that touches `src/`, the fuzz tools or `.clusterfuzzlite/` | the targets built there | the job fails on a finding |
-| `.github/workflows/fuzz.yml` | weekly, and by hand | every target, 300 s each | the input as an artifact and an issue |
+| `.github/workflows/fuzz.yml` | weekly, and by hand | every target, 300 s each | JUnit XML and the log as artifacts; on a finding the input as an artifact and an issue |
 | `tests/tfuzzcorpus.nim` | every test run | the committed corpus | the test fails |

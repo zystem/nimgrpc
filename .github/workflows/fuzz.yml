@@ -35,25 +35,35 @@ jobs:
         env:
           OUT: fuzz-out
           SECONDS_INPUT: ${{ github.event.inputs.seconds || '300' }}
-        run: |
-          # an input is data, never part of the script text
-          case "$SECONDS_INPUT" in ''|*[!0-9]*) echo "seconds must be a number" >&2; exit 2;; esac
-          tools/fuzz.sh "$SECONDS_INPUT" 2>&1 | tee fuzz.txt; exit "${PIPESTATUS[0]}"
+        # the runner reads the number itself and writes fuzz-out/junit-mutation-all.xml
+        run: python3 tools/fuzzrun.py mutation all "$SECONDS_INPUT"
+      - name: Read the result file
+        if: always() && steps.fuzz.outcome != 'skipped'
+        run: nim c -r --hints:off --nimcache:nimcache/junitcheck tools/junitcheck.nim fuzz-out junit-mutation-all
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: fuzz-results
+          path: |
+            fuzz-out/junit-*.xml
+            fuzz-out/*.log
+          if-no-files-found: warn
+          retention-days: 90
       - name: Keep the reproducer
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: fuzz-finding
-          path: |
-            fuzz-out/
-            fuzz.txt
+          path: fuzz-out/current-*.bin
+          if-no-files-found: warn
           retention-days: 90
       - name: Open an issue on a finding
         if: failure() && steps.fuzz.outcome == 'failure' && github.event_name == 'schedule'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          body="The weekly fuzz run found a crash or hang: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (the input is in the artifact fuzz-finding, file current-TARGET.bin)"$'\n\n```\n'"$(tail -n 25 fuzz.txt)"$'\n```'
+          body="The weekly fuzz run found a crash or hang: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (the input is in the artifact fuzz-finding, file current-TARGET.bin)"$'\n\n```\n'"$(tail -n 25 fuzz-out/mutation-all.log)"$'\n```'
           gh issue create --title "Fuzz finding" --body "$body"
 
   libfuzzer:
@@ -89,9 +99,21 @@ jobs:
           OUT: fuzz-out
           SECONDS_INPUT: ${{ github.event.inputs.seconds || '300' }}
           TARGET: ${{ matrix.target }}
-        run: |
-          case "$SECONDS_INPUT" in ''|*[!0-9]*) echo "seconds must be a number" >&2; exit 2;; esac
-          tools/libfuzz.sh "$TARGET" "$SECONDS_INPUT" 2>&1 | tee fuzz.txt; exit "${PIPESTATUS[0]}"
+        # the runner reads the number itself and writes fuzz-out/junit-libfuzz-TARGET.xml
+        run: python3 tools/fuzzrun.py libfuzz "$TARGET" "$SECONDS_INPUT"
+      - name: Read the result file
+        if: always() && steps.fuzz.outcome != 'skipped'
+        run: nim c -r --hints:off --nimcache:nimcache/junitcheck tools/junitcheck.nim fuzz-out junit-libfuzz-${{ matrix.target }}
+      - name: Keep the results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: libfuzz-results-${{ matrix.target }}
+          path: |
+            fuzz-out/junit-*.xml
+            fuzz-out/*.log
+          if-no-files-found: warn
+          retention-days: 90
       - name: Keep the reproducer
         if: failure()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
@@ -101,7 +123,7 @@ jobs:
             fuzz-out/crash-*
             fuzz-out/timeout-*
             fuzz-out/oom-*
-            fuzz.txt
+          if-no-files-found: warn
           retention-days: 90
       - name: Open an issue on a finding
         if: failure() && steps.fuzz.outcome == 'failure' && github.event_name == 'schedule'
@@ -109,5 +131,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           TARGET: ${{ matrix.target }}
         run: |
-          body="The weekly libFuzzer run of the target ${TARGET} found a crash, a hang or an out-of-memory input: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (the input is in the artifact libfuzz-finding-${TARGET}; run it with the binary of tools/libfuzz.sh)"$'\n\n```\n'"$(tail -n 25 fuzz.txt)"$'\n```'
+          body="The weekly libFuzzer run of the target ${TARGET} found a crash, a hang or an out-of-memory input: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (the input is in the artifact libfuzz-finding-${TARGET}; run it with the binary of tools/libfuzz.sh)"$'\n\n```\n'"$(tail -n 25 "fuzz-out/libfuzz-${TARGET}.log")"$'\n```'
           gh issue create --title "libFuzzer finding: ${TARGET}" --body "$body"
