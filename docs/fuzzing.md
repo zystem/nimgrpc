@@ -79,6 +79,17 @@ or skipped result is a failure) and keeps it as the artifact `fuzz-results` (mut
 `libfuzz-results-TARGET`, 90 days. `tests/tfuzzrun.nim` checks the parsed XML of eight situations
 with a stand-in fuzzer, `tests/fakefuzz.py`.
 
+## The long run
+
+`tools/fuzzlong.py --hours H --work DIR` runs every target with libFuzzer for H hours in all
+(divided equally), each through `tools/fuzzrun.py`. It keeps the corpus of each target in
+`DIR/corpus/TARGET` between runs (what a run found is merged back; an input that made a target
+fail is not) and the last 8 runs in `DIR/runs/NAME` (XML, logs, the failing inputs). It goes on
+after a finding, ends with `FUZZ RESULT: ...` and exits 1 when a target failed or the fuzzers
+measured less than 90 % of the hours asked for. It is run weekly, 8 hours, by a worker that is
+not a laptop (Buildbot; the project and its notes are in the owner's private installation and
+are not described here).
+
 ## When a target finds something
 
 1. Copy the input into `fuzz/corpus/TARGET/regress-WHAT-IT-WAS`.
@@ -95,4 +106,5 @@ Never a suppression, a lower timeout or `-detect_leaks=0` to make a run green.
 |---|---|---|---|
 | ClusterFuzzLite, `.github/workflows/cflite_pr.yml` | every pull request that touches `src/`, the fuzz tools or `.clusterfuzzlite/` | the targets built there | the job fails on a finding |
 | `.github/workflows/fuzz.yml` | weekly, and by hand | every target, 300 s each | JUnit XML and the log as artifacts; on a finding the input as an artifact and an issue |
+| `tools/fuzzlong.py` on a Buildbot worker | weekly, Sunday 02:00 UTC, 8 hours | every target, the hours divided equally | JUnit XML and logs on the worker's volume, a message to the owner |
 | `tests/tfuzzcorpus.nim` | every test run | the committed corpus | the test fails |
