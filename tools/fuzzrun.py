@@ -4,7 +4,8 @@
   tools/fuzzrun.py libfuzz   TARGET SECONDS [--out DIR] [--junit FILE] [--log FILE] [-- COMMAND...]
   tools/fuzzrun.py mutation  TARGET SECONDS [--out DIR] [--junit FILE] [--log FILE] [-- COMMAND...]
 
-libfuzz runs tools/libfuzz.sh, mutation runs tools/fuzz.sh (TARGET "all" is every target). The
+libfuzz runs tools/libfuzz.sh, mutation builds tools/fuzz.nim under AddressSanitizer and runs it
+(TARGET "all" is every target; the long fuzzing is tools/fuzz.py). The
 program that is run is the one after "--" when it is given (the tests use that); its output is
 read in the same way. The output goes to the console and to the log as it comes.
 
@@ -18,7 +19,9 @@ the run is a skipped case, which tools/junitcheck.nim also counts as a failure.
 
 import argparse
 import os
+import random
 import re
+import shlex
 import subprocess
 import sys
 import time
@@ -35,6 +38,17 @@ LIB_RATE = re.compile(r"^stat::average_exec_per_sec:\s+(\d+)", re.M)
 LIB_DONE = re.compile(r"^Done (\d+) runs in (\d+) second\(s\)", re.M)
 MUT_START = re.compile(r"^running (\w+)$")
 MUT_DONE = re.compile(r"^(\w+): (\d+) inputs, no finding \(seed (-?\d+), ([0-9.]+) s\)$")
+
+
+def build_mutation(out):
+    """The mutation fuzzer under AddressSanitizer (what tools/fuzz.sh did); returns its path."""
+    binary = os.environ.get("FUZZ_BIN") or str(out / "fuzz-mutation")
+    cmd = ["nim", "c", "-d:useMalloc", "--debugger:native", "--hints:off", "--passC:-fsanitize=address",
+           "--passL:-fsanitize=address", "--nimcache:nimcache/fuzz", *shlex.split(os.environ.get("NIMFLAGS", "")),
+           f"-o:{binary}", "tools/fuzz.nim"]
+    if subprocess.run(cmd, cwd=ROOT, stdin=subprocess.DEVNULL).returncode != 0:
+        sys.exit("fuzzrun: the mutation fuzzer did not build")
+    return binary
 
 
 def clean(text):
@@ -236,7 +250,8 @@ def main():
     elif args.kind == "libfuzz":
         command = [str(ROOT / "tools" / "libfuzz.sh"), args.target, str(args.seconds)]
     else:
-        command = [str(ROOT / "tools" / "fuzz.sh"), str(args.seconds), args.target]
+        seed = os.environ.get("SEED") or str(random.randrange(2**32))
+        command = [build_mutation(out), args.target, str(args.seconds), seed, str(out)]
     code, lines, wall = run(command, env, log)
     if args.kind == "libfuzz":
         cases = libfuzz_case(args.target, args.seconds, code, lines, wall, out)

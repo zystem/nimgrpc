@@ -54,7 +54,7 @@ programs do; the weekly workflow runs the fuzzers through it.
 
 ```bash
 tools/fuzzrun.py libfuzz timeout 60        # tools/libfuzz.sh; fuzz-out/junit-libfuzz-timeout.xml
-tools/fuzzrun.py mutation all 60           # tools/fuzz.sh;    fuzz-out/junit-mutation-all.xml
+tools/fuzzrun.py mutation all 60           # tools/fuzz.nim;   fuzz-out/junit-mutation-all.xml
 ```
 
 It prints the output of the fuzzer as it comes, copies it to `fuzz-out/KIND-TARGET.log`, and ends
@@ -79,16 +79,35 @@ or skipped result is a failure) and keeps it as the artifact `fuzz-results` (mut
 `libfuzz-results-TARGET`, 90 days. `tests/tfuzzrun.nim` checks the parsed XML of eight situations
 with a stand-in fuzzer, `tests/fakefuzz.py`.
 
-## The long run
+## The long run: `tools/fuzz.py`
 
-`tools/fuzzlong.py --hours H --work DIR` runs every target with libFuzzer for H hours in all
-(divided equally), each through `tools/fuzzrun.py`. It keeps the corpus of each target in
-`DIR/corpus/TARGET` between runs (what a run found is merged back; an input that made a target
-fail is not) and the last 8 runs in `DIR/runs/NAME` (XML, logs, the failing inputs). It goes on
-after a finding, ends with `FUZZ RESULT: ...` and exits 1 when a target failed or the fuzzers
-measured less than 90 % of the hours asked for. It is run weekly, 8 hours, by a worker that is
-not a laptop (Buildbot; the project and its notes are in the owner's private installation and
-are not described here).
+```bash
+python3 -I tools/fuzz.py --seconds 28800 --corpus /data/corpus --crashes /data/crashes --junit /data/result.xml
+```
+
+This is the one entry point of the long fuzzing, the same flags in every repository of the owner. It
+builds every libFuzzer target (clang, AddressSanitizer, UndefinedBehaviorSanitizer; the targets are the
+directories of `fuzz/corpus`), divides the seconds equally among them and writes one JUnit XML file.
+
+| Flag | Meaning | Default |
+|---|---|---|
+| `--seconds N` | seconds for all the targets together; at least one for each target | required |
+| `--corpus DIR` | a folder that outlives the run: `DIR/TARGET` for each target. When a target's folder is empty the seed corpus of the repository (`fuzz/corpus/TARGET`) is copied in; after the run it is merged (`-merge=1`) | required |
+| `--crashes DIR` | each input that made a target fail is written to `DIR/TARGET`; the inputs saved there are replayed first, and one that still fails fails the target at once | required |
+| `--junit FILE` | the result: a test case for each target with `seconds_requested`, `seconds_measured` (the time the fuzzer says it ran, not a deadline), `execs` and `corpus_files` | required |
+| `--targets a,b` | only these targets | every directory of `fuzz/corpus` |
+| `--work DIR` | where the builds go | a temporary folder, removed at the end |
+
+A crash or a saved input that still fails is a failure; a target that did not build, did not run or
+whose corpus could not be merged is an error. The exit code is 0 only when no target failed and each
+one measured at least 90 % of its seconds. Before the build it stops when `vm.mmap_rnd_bits` is above
+28 (an AddressSanitizer binary of an old libasan crashes at start now and then); where the value cannot
+be read it says so on standard error and goes on. The fuzzing needs no network and no secret. The
+builds of nghttp2 and zlib that come before it (`tools/build-nghttp2.sh`, `tools/build-zlib-fuzz.sh`)
+fetch their sources, so run them once in the image. It is run weekly by a worker that is not a laptop
+(Buildbot; the project and its notes are in the owner's private installation and are not described
+here). `tests/tfuzzpy.nim` checks it with a stand-in for the libFuzzer binary,
+`tests/fakelibfuzzer.py`.
 
 ## When a target finds something
 
@@ -106,5 +125,5 @@ Never a suppression, a lower timeout or `-detect_leaks=0` to make a run green.
 |---|---|---|---|
 | ClusterFuzzLite, `.github/workflows/cflite_pr.yml` | every pull request that touches `src/`, the fuzz tools or `.clusterfuzzlite/` | the targets built there | the job fails on a finding |
 | `.github/workflows/fuzz.yml` | weekly, and by hand | every target, 300 s each | JUnit XML and the log as artifacts; on a finding the input as an artifact and an issue |
-| `tools/fuzzlong.py` on a Buildbot worker | weekly, Sunday 02:00 UTC, 8 hours | every target, the hours divided equally | JUnit XML and logs on the worker's volume, a message to the owner |
+| `tools/fuzz.py` on a Buildbot worker | weekly, 8 hours | every target, the time divided equally | JUnit XML, the corpus and the crashes on the worker's volume, a message to the owner |
 | `tests/tfuzzcorpus.nim` | every test run | the committed corpus | the test fails |

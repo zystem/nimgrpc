@@ -10,7 +10,7 @@
 ## the parser. The errors a parser may raise on bad input (ProtobufError,
 ## GrpcError, H2Error) are fine; anything else, a crash, a sanitizer report or
 ## a hang, is a finding. The input being run is kept in OUTDIR/current-TARGET.bin,
-## so after a crash it is the reproducer. Build with the sanitizers (tools/fuzz.sh).
+## so after a crash it is the reproducer. Build with the sanitizers (tools/fuzzrun.py does it).
 ## This is not coverage-guided: it finds shallow bugs and regressions. The coverage-guided
 ## fuzzer over the same targets is tools/libfuzz.nim (tools/libfuzz.sh).
 ##
