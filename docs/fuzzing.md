@@ -102,9 +102,10 @@ A crash or a saved input that still fails is a failure; a target that did not bu
 whose corpus could not be merged is an error. The exit code is 0 only when no target failed and each
 one measured at least 90 % of its seconds. Before the build it stops when `vm.mmap_rnd_bits` is above
 28 (an AddressSanitizer binary of an old libasan crashes at start now and then); where the value cannot
-be read it says so on standard error and goes on. The fuzzing needs no network and no secret. The
-builds of nghttp2 and zlib that come before it (`tools/build-nghttp2.sh`, `tools/build-zlib-fuzz.sh`)
-fetch their sources, so run them once in the image. It is run weekly by a worker that is not a laptop
+be read it says so on standard error and goes on. The fuzzing needs no network and no secret, but what comes
+before it does: it runs `nimble install -y --depsOnly` (the Nim packages of the library) and builds nghttp2
+and zlib (`tools/build-nghttp2.sh`, `tools/build-zlib-fuzz.sh`, once; they fetch their sources). The
+runner needs the network and a writable `HOME` (the nimble packages) for that first part. It is run weekly by a worker that is not a laptop
 (Buildbot; the project and its notes are in the owner's private installation and are not described
 here). `tests/tfuzzpy.nim` checks it with a stand-in for the libFuzzer binary,
 `tests/fakelibfuzzer.py`.

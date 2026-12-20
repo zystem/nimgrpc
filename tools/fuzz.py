@@ -17,8 +17,9 @@ The result is one JUnit XML file, a test case for each target, with the properti
 seconds_requested, seconds_measured (the time the fuzzer says it ran, not a deadline), execs and
 corpus_files. A crash or a saved input that still fails is a failure; a target that did not build or
 did not run is an error. Exit 0 only when no target failed and each one measured at least 90 % of
-its seconds. The fuzzing needs no network and no secret: the builds of nghttp2 and zlib before it
-(tools/build-nghttp2.sh, tools/build-zlib-fuzz.sh) fetch their sources, so run them once in the image.
+its seconds. The fuzzing needs no network and no secret: what comes before it does (`nimble install -y
+--depsOnly` for the Nim packages, and the builds of nghttp2 and zlib, tools/build-nghttp2.sh and
+tools/build-zlib-fuzz.sh, which fetch their sources); the runner needs the network for that first part.
 
 After "--" comes the command that is used in place of the built fuzzer (the tests use it): it gets
 the libFuzzer arguments and the target in the environment variable FUZZ_TARGET.
@@ -116,7 +117,7 @@ class Case:
 
 def prepare_deps(env, log):
     """nghttp2 and zlib with the sanitizers (the coverage then reaches into them), and a plain nghttp2 for the seed maker."""
-    steps = []
+    steps = [(["nimble", "install", "-y", "--depsOnly"], env)]  # the Nim packages of the library (bearssl_tls), the same in every run
     if not (ROOT / "deps" / "nghttp2-fuzz" / "lib" / "libnghttp2.a").is_file():
         steps.append((["tools/build-nghttp2.sh"], dict(env, FUZZ="1")))
     if not (ROOT / "deps" / "zlib-fuzz" / "lib" / "libz.a").is_file():
