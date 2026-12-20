@@ -95,6 +95,7 @@ directories of `fuzz/corpus`), divides the seconds equally among them and writes
 | `--corpus DIR` | a folder that outlives the run: `DIR/TARGET` for each target. When a target's folder is empty the seed corpus of the repository (`fuzz/corpus/TARGET`) is copied in; after the run it is merged (`-merge=1`) | required |
 | `--crashes DIR` | each input that made a target fail is written to `DIR/TARGET`; the inputs saved there are replayed first, and one that still fails fails the target at once | required |
 | `--junit FILE` | the result: a test case for each target with `seconds_requested`, `seconds_measured` (the time the fuzzer says it ran, not a deadline), `execs` and `corpus_files` | required |
+| `--cache DIR` | a folder the runner gives, which outlives the run but may be wiped at any time: the Nim packages (`NIMBLE_DIR`), nghttp2 and zlib built with the sanitizers, and the compiler caches go there and nowhere else (not into the corpus, not into `HOME`, not into `deps/` of the checkout). A wiped cache only makes the next run slower | nimble's own folder, `deps/` of the checkout |
 | `--targets a,b` | only these targets | every directory of `fuzz/corpus` |
 | `--work DIR` | where the builds go | a temporary folder, removed at the end |
 
@@ -104,8 +105,9 @@ one measured at least 90 % of its seconds. Before the build it stops when `vm.mm
 28 (an AddressSanitizer binary of an old libasan crashes at start now and then); where the value cannot
 be read it says so on standard error and goes on. The fuzzing needs no network and no secret, but what comes
 before it does: it runs `nimble install -y --depsOnly` (the Nim packages of the library) and builds nghttp2
-and zlib (`tools/build-nghttp2.sh`, `tools/build-zlib-fuzz.sh`, once; they fetch their sources). The
-runner needs the network and a writable `HOME` (the nimble packages) for that first part. It is run weekly by a worker that is not a laptop
+and zlib (`tools/build-nghttp2.sh`, `tools/build-zlib-fuzz.sh`, once; they fetch their sources by a
+version and a checksum). The Nim packages have no lock file here: nimble takes the newest version the
+`requires` lines allow. The runner needs the network and a writable folder (`--cache`, or `HOME`) for that first part. It is run weekly by a worker that is not a laptop
 (Buildbot; the project and its notes are in the owner's private installation and are not described
 here). `tests/tfuzzpy.nim` checks it with a stand-in for the libFuzzer binary,
 `tests/fakelibfuzzer.py`.

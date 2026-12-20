@@ -14,7 +14,8 @@ type Run = object
   xml: XmlNode
   corpus, crashes: string
 
-proc fuzz(mode: string; seconds: int; targets = "frames,gzip"; before: proc (corpus, crashes: string) = nil): Run =
+proc fuzz(mode: string; seconds: int; targets = "frames,gzip"; before: proc (corpus, crashes: string) = nil;
+          cache = ""): Run =
   inc counter
   let dir = work / ("run" & $counter)
   result.corpus = dir / "corpus"
@@ -24,9 +25,10 @@ proc fuzz(mode: string; seconds: int; targets = "frames,gzip"; before: proc (cor
   createDir result.crashes
   if before != nil: before(result.corpus, result.crashes)
   let junit = dir / "result.xml"
-  let args = @[root / "tools" / "fuzz.py", "--seconds", $seconds, "--corpus", result.corpus,
-               "--crashes", result.crashes, "--junit", junit, "--targets", targets, "--work", dir / "work",
-               "--", "python3", root / "tests" / "fakelibfuzzer.py", mode]
+  var args = @[root / "tools" / "fuzz.py", "--seconds", $seconds, "--corpus", result.corpus,
+               "--crashes", result.crashes, "--junit", junit, "--targets", targets, "--work", dir / "work"]
+  if cache.len > 0: args.add @["--cache", cache]
+  args.add @["--", "python3", root / "tests" / "fakelibfuzzer.py", mode]
   let p = startProcess("python3", args = @["-I"] & args, options = {poUsePath, poStdErrToStdOut})
   result.code = p.waitForExit()
   p.close()
@@ -133,6 +135,14 @@ suite "fuzz.py":
     check r.code == 1
     check r.caseOf("frames").findAll("error").len == 1
     check r.xml.findAll("testsuite")[0].attr("errors") == "1"
+
+  test "the cache folder is made, and the corpus is not written into it":
+    let cache = work / "the-cache"
+    let r = fuzz("pass", 20, "frames", nil, cache)
+    check r.code == 0
+    check dirExists(cache)
+    check toSeq(walkDirRec(cache)).len == 0          # the stand-in builds nothing, so nothing is cached
+    check fileExists(r.corpus / "frames" / "found-by-the-run")
 
   test "an unknown target and too few seconds are refused before anything runs":
     check fuzz("pass", 20, "nosuchtarget").code == 2

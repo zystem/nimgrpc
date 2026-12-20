@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """The one entry point of the long fuzzing of nimgrpc (the same contract in every repository).
 
-  python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--targets a,b] [--work DIR]
-                           [-- COMMAND...]
+  python3 -I tools/fuzz.py --seconds N --corpus DIR --crashes DIR --junit FILE [--cache DIR] [--targets a,b]
+                           [--work DIR] [-- COMMAND...]
 
 It builds every libFuzzer target (clang, AddressSanitizer, UndefinedBehaviorSanitizer; the targets
 are the directories of fuzz/corpus) and divides the N seconds equally among them. For each target:
@@ -13,13 +13,20 @@ are the directories of fuzz/corpus) and divides the N seconds equally among them
   CRASHES/TARGET/    every input that made the target fail. The inputs saved there are replayed
                      before the run: one that still fails fails the target at once.
 
+  CACHE (--cache)    a folder the runner gives, which outlives the run but may be wiped at any time:
+                     the Nim packages (NIMBLE_DIR), nghttp2 and zlib built with the sanitizers, and the
+                     compiler caches go there and nowhere else (not into the corpus, not into HOME or the
+                     checkout). A wiped cache only makes the next run slower. Without --cache the packages
+                     go where nimble puts them and the builds into deps/ of the checkout.
+
 The result is one JUnit XML file, a test case for each target, with the properties
 seconds_requested, seconds_measured (the time the fuzzer says it ran, not a deadline), execs and
 corpus_files. A crash or a saved input that still fails is a failure; a target that did not build or
 did not run is an error. Exit 0 only when no target failed and each one measured at least 90 % of
 its seconds. The fuzzing needs no network and no secret: what comes before it does (`nimble install -y
 --depsOnly` for the Nim packages, and the builds of nghttp2 and zlib, tools/build-nghttp2.sh and
-tools/build-zlib-fuzz.sh, which fetch their sources); the runner needs the network for that first part.
+tools/build-zlib-fuzz.sh, which fetch their sources by a version and a checksum); the runner needs the
+network for that first part.
 
 After "--" comes the command that is used in place of the built fuzzer (the tests use it): it gets
 the libFuzzer arguments and the target in the environment variable FUZZ_TARGET.
@@ -115,15 +122,16 @@ class Case:
         self.output = ""
 
 
-def prepare_deps(env, log):
-    """nghttp2 and zlib with the sanitizers (the coverage then reaches into them), and a plain nghttp2 for the seed maker."""
+def prepare_deps(env, log, deps):
+    """nghttp2 and zlib with the sanitizers (the coverage then reaches into them), and a plain nghttp2 for the seed maker.
+    They go to the folder deps (the cache, or deps/ of the checkout); one that is there already is not built again."""
     steps = [(["nimble", "install", "-y", "--depsOnly"], env)]  # the Nim packages of the library (bearssl_tls), the same in every run
-    if not (ROOT / "deps" / "nghttp2-fuzz" / "lib" / "libnghttp2.a").is_file():
-        steps.append((["tools/build-nghttp2.sh"], dict(env, FUZZ="1")))
-    if not (ROOT / "deps" / "zlib-fuzz" / "lib" / "libz.a").is_file():
-        steps.append((["tools/build-zlib-fuzz.sh"], env))
-    if "nghttp2Prefix" not in env.get("NIMFLAGS", "") and not (ROOT / "deps" / "nghttp2" / "lib" / "libnghttp2.a").is_file():
-        steps.append((["tools/build-nghttp2.sh"], env))
+    if not (deps / "nghttp2-fuzz" / "lib" / "libnghttp2.a").is_file():
+        steps.append((["tools/build-nghttp2.sh", str(deps / "nghttp2-fuzz")], dict(env, FUZZ="1")))
+    if not (deps / "zlib-fuzz" / "lib" / "libz.a").is_file():
+        steps.append((["tools/build-zlib-fuzz.sh", str(deps / "zlib-fuzz")], env))
+    if "nghttp2Prefix" not in env.get("NIMFLAGS", "") and not (deps / "nghttp2" / "lib" / "libnghttp2.a").is_file():
+        steps.append((["tools/build-nghttp2.sh", str(deps / "nghttp2")], env))
     for cmd, e in steps:
         code, _, _ = run(cmd, e, log)
         if code != 0:
@@ -131,11 +139,11 @@ def prepare_deps(env, log):
     return None
 
 
-def build(target, work, clang, nimflags, log):
+def build(target, work, nimcache, deps, clang, nimflags, env, log):
     """The libFuzzer binary of one target (the flags of tools/libfuzz.sh)."""
     flags = list(nimflags)
-    zf = ROOT / "deps" / "zlib-fuzz" / "lib" / "libz.a"
-    ng = ROOT / "deps" / "nghttp2-fuzz"
+    zf = deps / "zlib-fuzz" / "lib" / "libz.a"
+    ng = deps / "nghttp2-fuzz"
     if zf.is_file():
         flags += ["-d:zlibStatic", f"-d:zlibLib={zf}"]
     if (ng / "lib" / "libnghttp2.a").is_file():
@@ -144,8 +152,8 @@ def build(target, work, clang, nimflags, log):
     cmd = ["nim", "c", "-d:useMalloc", "--debugger:native", "--hints:off", "--cc:clang", "--noMain:on",
            f"--clang.exe:{clang}", f"--clang.linkerexe:{clang}", f"-d:fuzzTarget={target}",
            f"--passC:-fsanitize={SANITIZERS} -fno-sanitize=function", "--passL:-fsanitize=fuzzer,address,undefined",
-           f"--nimcache:{work / 'nimcache' / target}", *flags, f"-o:{binary}", "tools/libfuzz.nim"]
-    code, lines, _ = run(cmd, None, log)
+           f"--nimcache:{nimcache / target}", *flags, f"-o:{binary}", "tools/libfuzz.nim"]
+    code, lines, _ = run(cmd, env, log)
     return (binary, None) if code == 0 else (None, f"the build failed with code {code}: " + " | ".join(lines[-3:]))
 
 
@@ -255,6 +263,8 @@ def main():
     ap.add_argument("--corpus", required=True, help="a folder that outlives the run: DIR/TARGET for each target")
     ap.add_argument("--crashes", required=True, help="where the inputs that made a target fail are written: DIR/TARGET")
     ap.add_argument("--junit", required=True, help="the result file")
+    ap.add_argument("--cache", default="", help="a folder that outlives the run but may be wiped: the Nim packages, "
+                    "nghttp2 and zlib built with the sanitizers, the compiler caches (default: nimble's own, deps/ of the checkout)")
     ap.add_argument("--targets", default="", help="a comma separated list (default: every directory of fuzz/corpus)")
     ap.add_argument("--work", default="", help="a folder for the builds (default: a temporary one that is removed)")
     args = ap.parse_args(argv)
@@ -277,6 +287,12 @@ def main():
     log = junit.with_suffix(".log")
     log.write_text("")
     env = dict(os.environ)
+    cache = Path(args.cache).resolve() if args.cache else None
+    if cache:
+        cache.mkdir(parents=True, exist_ok=True)
+        env.setdefault("NIMBLE_DIR", str(cache / "nimble"))  # the packages: nim finds them there as nimble does
+    deps = cache / "deps" if cache else ROOT / "deps"
+    nimcache = cache / "nimcache" if cache else work / "nimcache"
     cases = []
     try:
         print(f"fuzz.py: {len(targets)} targets, {per} s each ({per * len(targets) / 3600:.2f} h of fuzzing)", flush=True)
@@ -284,15 +300,15 @@ def main():
         clang = os.environ.get("CLANG") or shutil.which("clang") or shutil.which("clang-18") or "clang"
         nimflags = shlex.split(env.get("NIMFLAGS", ""))
         if not command:
-            problem = prepare_deps(env, log)
+            problem = prepare_deps(env, log, deps)
             if problem is None:
                 if "nghttp2Prefix" not in env.get("NIMFLAGS", ""):
-                    plain = ROOT / "deps" / "nghttp2"
+                    plain = deps / "nghttp2"
                     if (plain / "lib" / "libnghttp2.a").is_file():
                         nimflags += [f"-d:nghttp2Prefix={plain}"]
                 seeds_maker = work / "fuzzseeds"
-                code, lines, _ = run(["nim", "c", "-d:release", "--hints:off", f"--nimcache:{work / 'nimcache' / 'seeds'}",
-                                      *nimflags, f"-o:{seeds_maker}", "tools/fuzz.nim"], None, log)
+                code, lines, _ = run(["nim", "c", "-d:release", "--hints:off", f"--nimcache:{nimcache / 'seeds'}",
+                                      *nimflags, f"-o:{seeds_maker}", "tools/fuzz.nim"], env, log)
                 if code != 0:
                     problem = "the seed maker did not build: " + " | ".join(lines[-3:])
             if problem:
@@ -307,7 +323,7 @@ def main():
         for t in targets:
             cmd = command
             if not cmd:
-                binary, problem = build(t, work, clang, nimflags, log)
+                binary, problem = build(t, work, nimcache, deps, clang, nimflags, env, log)
                 if problem:
                     c = Case(t)
                     c.props.update(seconds_requested=str(per), seconds_measured="0", execs="0", corpus_files="0")
