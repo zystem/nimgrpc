@@ -16,12 +16,7 @@ For a maintainer (the owner or the backup maintainer, [GOVERNANCE.md](../GOVERNA
 ## The tag
 
 6. `git checkout main && git pull`. A signed annotated tag (the signature is made by the setting below): `git tag -a vX.Y.Z -m "nimgrpc X.Y.Z"`. Check it: `git -c gpg.ssh.allowedSignersFile=docs/allowed_signers tag -v vX.Y.Z` must say `Good "git" signature`. Push it: `git push origin vX.Y.Z`.
-7. The GitHub release, with the notes made from the changelog:
-
-   ```bash
-   tools/release_notes.sh X.Y.Z > /tmp/notes.md
-   gh release create vX.Y.Z --title "X.Y.Z" --notes-file /tmp/notes.md --verify-tag
-   ```
+7. The GitHub release is made by `.github/workflows/release.yml` when the tag is pushed (it calls the shared workflow `release-library.yml` of zystem/ci): the job fails unless the tag is annotated, SSH-signed by a key of [allowed_signers](allowed_signers) and on `main`, and then it creates the release with the section `## X.Y.Z` of `CHANGELOG.md` as its notes and no files. Do not run `gh release create` yourself. Watch the run (`gh run list --workflow release.yml`) and open the release page. Not run yet: this workflow has not made a real release.
 
 ## After
 

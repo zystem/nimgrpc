@@ -28,8 +28,8 @@ failed assertion, a sanitizer report, a crash or a hang is a finding.
 
 `fuzz/corpus/TARGET/` holds the seeds (valid inputs: the fixtures of `tests/proto`, framed
 messages, the bytes a real session sends) and every input that once made a target fail, named
-`regress-…`. It is read by `tools/libfuzz.sh`, put into the seed corpus of ClusterFuzzLite
-(`.clusterfuzzlite/build.py`), and replayed through its target by `tests/tfuzzcorpus.nim` on every
+`regress-…`. It is read by `tools/libfuzz.sh`, copied into an empty corpus by `tools/fuzz.py`,
+and replayed through its target by `tests/tfuzzcorpus.nim` on every
 test run. The h2 and tls files start with two bytes that say where the input is cut into two
 reads (the tls files have a third that picks the configuration).
 
@@ -126,7 +126,7 @@ Never a suppression, a lower timeout or `-detect_leaks=0` to make a run green.
 
 | Run | When | Targets | Result |
 |---|---|---|---|
-| ClusterFuzzLite, `.github/workflows/cflite_pr.yml` | every pull request that touches `src/`, the fuzz tools or `.clusterfuzzlite/` | the targets built there | the job fails on a finding |
+| `.github/workflows/fuzz-pr.yml` (the shared workflow `fuzz-pr-libfuzzer.yml` of zystem/ci, running `tools/fuzz.py` in the image of `tools/fuzz-image/Dockerfile`) | every pull request that touches `src/`, the fuzz tools or the corpus | every target, 300 s divided among them, seeds from `fuzz/corpus/` | JUnit XML, corpus and crashes as the artifact `fuzz-pr`; the job fails on a finding, on a target that measured less than 90 % of its time, or on a missing result file |
 | `.github/workflows/fuzz.yml` | weekly, and by hand | every target, 300 s each | JUnit XML and the log as artifacts; on a finding the input as an artifact and an issue |
 | `tools/fuzz.py` on a Buildbot worker | weekly, 8 hours | every target, the time divided equally | JUnit XML, the corpus and the crashes on the worker's volume, a message to the owner |
 | `tests/tfuzzcorpus.nim` | every test run | the committed corpus | the test fails |

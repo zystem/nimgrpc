@@ -19,6 +19,7 @@ nimcache/
 !/tests/gen/
 !/examples/
 !/tools/*.py
+!/tools/fuzz-image/
 /coverage-out/
 !/tests/interop/gohealth/
 !/tests/interop/*.sh
