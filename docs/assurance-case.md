@@ -34,7 +34,7 @@ Why the security requirements of [security-requirements.md](security-requirement
 | Memory errors (CWE-119, 416) | Nim with ORC; sanitizers on the whole suite; a weekly mutation fuzzer and a weekly coverage-guided one (libFuzzer) over the parsers | `nimble asan` on every change, `nimble tsan` nightly, `tools/fuzz.nim` and `tools/libfuzz.nim` weekly |
 | Resource exhaustion (CWE-400, 409) | `maxMessage`, decompression cap, flow control, deadlines, keepalive | `tests/tasynch2.nim` (a reader that does not read stops the sender), `tests/tkeepalive.nim`, `tests/tgrpc.nim` |
 | Weak transport security (CWE-319, 295) | TLS with certificate verification, mTLS | `tests/ttls.nim` |
-| Vulnerable components | Dependabot for the actions, Dependency Review, review of nghttp2/BearSSL/zlib releases | [security-policies.md](security-policies.md) |
+| Vulnerable components | Renovate for the actions and base images, Dependency Review, review of nghttp2/BearSSL/zlib releases | [security-policies.md](security-policies.md) |
 | Compiler bugs losing errors | a documented workaround and a regression test | [nim-compiler-notes.md](nim-compiler-notes.md), `tests/nimbug_finally.nim` |
 
 ## 5. Hardening
