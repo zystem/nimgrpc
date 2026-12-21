@@ -27,7 +27,7 @@ cd .. && nimble test
 
 - **Choice**: few. TLS is BearSSL, HTTP/2 is nghttp2, gzip is zlib; the async API uses chronos. A new dependency is added only when nothing in the standard library or in those does the job, and it is named with the reason in the change.
 - **Obtaining**: nimble packages from their repositories (`nimgrpc.nimble` states the minimum versions); nghttp2 from its release tarball, built from source; no vendored binaries.
-- **Tracking**: Dependabot proposes updates of the GitHub Actions each week, and Renovate (`renovate.json`) proposes a new Nim for the CI when one is released (the CI tests the oldest Nim that `nimgrpc.nimble` allows and the current stable one); Dependency Review checks pull requests; the advisories of nghttp2, BearSSL and zlib are read at each release. The policy for findings is in [security-policies.md](security-policies.md).
+- **Tracking**: Renovate (`renovate.json`, Monday mornings) proposes updates of the GitHub Actions (pinned by digest, the shared workflows of zystem/ci too), of the base images of Dockerfiles, and a new Nim for the CI when one is released; the two commit pins in `nimgrpc.nimble` are changed by hand (the CI tests the oldest Nim that `nimgrpc.nimble` allows and the current stable one); Dependency Review checks pull requests; the advisories of nghttp2, BearSSL and zlib are read at each release. The policy for findings is in [security-policies.md](security-policies.md).
 
 ## Hardening
 

@@ -1,16 +1,26 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "Only what Dependabot cannot see: the Nim compiler version pinned in the workflows. Dependabot keeps the GitHub Actions up to date.",
-  "extends": ["config:best-practices"],
-  "enabledManagers": ["custom.regex"],
-  "schedule": ["before 6am on monday"],
-  "labels": ["dependencies"],
+  "description": "GitHub Actions (pinned by digest, including the zystem/ci hash), Dockerfile base-image digests, and the Nim compiler version pinned in the workflows. Renovate has no manager for nimble: the two commit pins in nimgrpc.nimble are changed by hand together with bearssl_tls (see docs/security-policies.md).",
+  "extends": [
+    "config:best-practices"
+  ],
+  "schedule": [
+    "before 6am on monday"
+  ],
+  "labels": [
+    "dependencies"
+  ],
   "customManagers": [
     {
       "customType": "regex",
       "description": "nim-version: X.Y.Z of setup-nim-action",
-      "managerFilePatterns": ["/^\\.github/workflows/[^/]+\\.ya?ml$/", "/^\\.github/actions/[^/]+/action\\.ya?ml$/"],
-      "matchStrings": ["nim-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"],
+      "managerFilePatterns": [
+        "/^\\.github/workflows/[^/]+\\.ya?ml$/",
+        "/^\\.github/actions/[^/]+/action\\.ya?ml$/"
+      ],
+      "matchStrings": [
+        "nim-version: (?<currentValue>\\d+\\.\\d+\\.\\d+)\\s"
+      ],
       "depNameTemplate": "nim-lang/Nim",
       "datasourceTemplate": "github-tags",
       "extractVersionTemplate": "^v(?<version>.+)$"
@@ -18,8 +28,12 @@
     {
       "customType": "regex",
       "description": "the second entry of the nim matrix in ci.yml (the first is the floor of nimgrpc.nimble and stays)",
-      "managerFilePatterns": ["/^\\.github/workflows/ci\\.yml$/"],
-      "matchStrings": ["nim: \\[\"\\d+\\.\\d+\\.\\d+\", \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"\\]"],
+      "managerFilePatterns": [
+        "/^\\.github/workflows/ci\\.yml$/"
+      ],
+      "matchStrings": [
+        "nim: \\[\"\\d+\\.\\d+\\.\\d+\", \"(?<currentValue>\\d+\\.\\d+\\.\\d+)\"\\]"
+      ],
       "depNameTemplate": "nim-lang/Nim",
       "datasourceTemplate": "github-tags",
       "extractVersionTemplate": "^v(?<version>.+)$"
@@ -27,9 +41,20 @@
   ],
   "packageRules": [
     {
-      "matchDepNames": ["nim-lang/Nim"],
+      "matchManagers": [
+        "github-actions"
+      ],
+      "groupName": "actions",
+      "description": "one pull request for the actions, as Dependabot did"
+    },
+    {
+      "matchDepNames": [
+        "nim-lang/Nim"
+      ],
       "commitMessageTopic": "Nim in CI",
-      "prBodyNotes": ["A new Nim minor version may need changes in the library (see docs/nim-compiler-notes.md). The floor in `nimgrpc.nimble` and the first entry of the CI matrix are not touched by this update."]
+      "prBodyNotes": [
+        "A new Nim minor version may need changes in the library (see docs/nim-compiler-notes.md). The floor in `nimgrpc.nimble` and the first entry of the CI matrix are not touched by this update."
+      ]
     }
   ]
 }
