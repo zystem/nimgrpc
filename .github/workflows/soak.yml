@@ -57,7 +57,7 @@ jobs:
           sudo cmake --install build
       - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
         with:
-          nim-version: 2.2.14
+          nim-version: 2.4.4
           repo-token: ${{ secrets.GITHUB_TOKEN }}
       - run: nimble install -y --depsOnly
       - name: Build the load probe
