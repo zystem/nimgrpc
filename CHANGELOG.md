@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- **The weekly fuzz run of GitHub is removed**: `.github/workflows/fuzz.yml` has no `schedule:` (and no issue step, which only ran on a schedule) and is started by hand; the weekly run is `tools/fuzz.py` on Buildbot, in one place only. Removed after the first run through the contract passed there on 2026-12-21 (build 1, 3608 s measured of 3600, 11 targets, no failure, 9223872 executions; read from the Buildbot API and the report of its session, the JUnit file itself not read here). Not run: the edited workflow by hand.
 - **Common workflows come from zystem/ci** (v0.1.1, by commit hash): `scorecard.yml`, `dco.yml`, the new `release.yml` (the signed tag and the release without files, no more `gh release create` by hand) and the short fuzz run of a pull request `fuzz-pr.yml`, which calls `tools/fuzz.py` in the image of `tools/fuzz-image/Dockerfile` and replaces ClusterFuzzLite (`cflite_pr.yml` and `.clusterfuzzlite/` are removed, `tools/release_notes.sh` too). Run on 2026-12-21: the image builds, and `tools/fuzz.py` ran in it on the target `timeout` for 20 s (1430612 executions, exit 0, JUnit read back). Not run: the workflows themselves on GitHub, the release workflow (waits for the next real release), the reading of the release notes by the shared workflow (the format of the headings was compared with its code).
 
 ### Added
