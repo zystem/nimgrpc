@@ -1,0 +1,33 @@
+name: Fuzz on pull request
+
+# The short fuzz run of a pull request: the shared workflow of zystem/ci calls tools/fuzz.py (the
+# one entry point of the fuzzing) in the image of tools/fuzz-image/Dockerfile, with the corpus of
+# the repository as seeds. The long run is not here: it goes to Buildbot (docs/fuzzing.md).
+on:
+  pull_request:
+    paths:
+      - "src/**"
+      - "fuzz/**"
+      - "tools/fuzz*.nim"
+      - "tools/fuzz.py"
+      - "tools/libfuzz.nim"
+      - "tools/build-nghttp2.sh"
+      - "tools/build-zlib-fuzz.sh"
+      - "tools/fuzz-image/**"
+      - ".github/workflows/fuzz-pr.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: fuzz-pr-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  fuzz:
+    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      seconds: 300
+      dockerfile: tools/fuzz-image/Dockerfile
+      cache: true
+      timeout-minutes: 45

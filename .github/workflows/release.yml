@@ -1,0 +1,21 @@
+name: Release
+
+# The release of a library is only its tag (docs/releasing.md): the shared workflow of zystem/ci
+# checks that the tag is annotated, SSH-signed by a key of docs/allowed_signers and on main, and
+# makes the GitHub release with the notes of the version from CHANGELOG.md. No file is attached.
+on:
+  push:
+    tags: ["v[0-9]+.[0-9]+.[0-9]+"]
+
+permissions:
+  contents: read
+
+jobs:
+  release:
+    permissions:
+      contents: write
+    uses: zystem/ci/.github/workflows/release-library.yml@cb5dca8982178801a4f1a679f706a5150badbf60 # v0.1.1
+    with:
+      allowed-signers: docs/allowed_signers
+      notes: changelog
+      changelog: CHANGELOG.md
