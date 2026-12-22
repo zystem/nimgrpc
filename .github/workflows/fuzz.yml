@@ -1,12 +1,11 @@
 name: Fuzz
 
 # The parsers that face the network (gRPC framing, gzip, Protobuf, the HTTP/2 session), under
-# AddressSanitizer, once a week: tools/fuzz.nim, a mutation fuzzer, and tools/libfuzz.nim, a
-# coverage-guided one (libFuzzer) whose corpus is kept between runs in the cache.
-# A finding uploads the input that was running and opens an issue; it does not block merges.
+# AddressSanitizer, by hand only: tools/fuzz.nim, a mutation fuzzer, and tools/libfuzz.nim, a
+# coverage-guided one (libFuzzer) whose corpus is kept between runs in the cache. The regular
+# long run is tools/fuzz.py on Buildbot (docs/fuzzing.md), weekly; there is no schedule here, so
+# that the run is in one place only. A finding uploads the input that was running.
 on:
-  schedule:
-    - cron: "17 3 * * 0"
   workflow_dispatch:
     inputs:
       seconds:
@@ -22,7 +21,6 @@ jobs:
     timeout-minutes: 90
     permissions:
       contents: read
-      issues: write
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -58,20 +56,12 @@ jobs:
           path: fuzz-out/current-*.bin
           if-no-files-found: warn
           retention-days: 90
-      - name: Open an issue on a finding
-        if: failure() && steps.fuzz.outcome == 'failure' && github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          body="The weekly fuzz run found a crash or hang: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (the input is in the artifact fuzz-finding, file current-TARGET.bin)"$'\n\n```\n'"$(tail -n 25 fuzz-out/mutation-all.log)"$'\n```'
-          gh issue create --title "Fuzz finding" --body "$body"
 
   libfuzzer:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
-      issues: write
     strategy:
       fail-fast: false
       matrix:
@@ -125,11 +115,3 @@ jobs:
             fuzz-out/oom-*
           if-no-files-found: warn
           retention-days: 90
-      - name: Open an issue on a finding
-        if: failure() && steps.fuzz.outcome == 'failure' && github.event_name == 'schedule'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          TARGET: ${{ matrix.target }}
-        run: |
-          body="The weekly libFuzzer run of the target ${TARGET} found a crash, a hang or an out-of-memory input: ${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/actions/runs/${GITHUB_RUN_ID} (the input is in the artifact libfuzz-finding-${TARGET}; run it with the binary of tools/libfuzz.sh)"$'\n\n```\n'"$(tail -n 25 "fuzz-out/libfuzz-${TARGET}.log")"$'\n```'
-          gh issue create --title "libFuzzer finding: ${TARGET}" --body "$body"
