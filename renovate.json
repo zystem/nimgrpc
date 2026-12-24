@@ -1,21 +1,23 @@
 {
   "$schema": "https://docs.renovatebot.com/renovate-schema.json",
-  "description": "GitHub Actions (pinned by digest, including the zystem/ci hash), Dockerfile base-image digests, and the Nim compiler version pinned in the workflows. Renovate has no manager for nimble: the two commit pins in nimgrpc.nimble are changed by hand together with bearssl_tls (see docs/security-policies.md).",
+  "description": "GitHub Actions (pinned by digest, including the zystem/ci hash), Dockerfile base-image digests, and the Nim compiler version; the Nim rules come from the shared preset github>zystem/renovatebot:nim. The two commit pins in nimgrpc.nimble are changed by hand together with bearssl_tls (see docs/security-policies.md).",
   "extends": [
-    "config:best-practices"
+    "config:best-practices",
+    "github>zystem/renovatebot:nim"
   ],
+  "timezone": "UTC",
   "schedule": [
     "before 6am on monday"
   ],
+  "prConcurrentLimit": 5,
   "labels": [
     "dependencies"
   ],
   "customManagers": [
     {
       "customType": "regex",
-      "description": "nim-version: X.Y.Z of setup-nim-action",
+      "description": "nim-version: X.Y.Z of setup-nim-action in the composite action (the preset covers the workflows)",
       "managerFilePatterns": [
-        "/^\\.github/workflows/[^/]+\\.ya?ml$/",
         "/^\\.github/actions/[^/]+/action\\.ya?ml$/"
       ],
       "matchStrings": [
