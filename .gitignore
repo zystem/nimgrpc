@@ -20,6 +20,7 @@ nimcache/
 !/examples/
 !/tools/*.py
 !/tools/fuzz-image/
+!/tools/nim-images.txt
 /coverage-out/
 !/tests/interop/gohealth/
 !/tests/interop/*.sh
