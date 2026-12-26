@@ -30,8 +30,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
       - name: JDK and Maven of the runner
         run: java -version && mvn -v
       - name: Interop

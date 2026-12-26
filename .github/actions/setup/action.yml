@@ -1,9 +1,6 @@
 name: Set up the build
 description: Build tools, nghttp2 (cached), Nim and the nimble dependencies
 inputs:
-  token:
-    description: GitHub token for the Nim installer
-    required: true
   extra-packages:
     description: Further apt packages
     default: ""
@@ -32,11 +29,11 @@ runs:
           -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=/opt/nghttp2
         cmake --build build -j
         sudo cmake --install build
-    - uses: jiro4989/setup-nim-action@189b145833368cc92f1e7b3e166a25a3e057a693 # v2.3.1
+    # Nim from the owner's mirror image (digest in tools/nim-images.txt), not from nim-lang.org
+    - name: Nim 2.2.14
       if: runner.arch != 'ARM64'
-      with:
-        nim-version: 2.2.14
-        repo-token: ${{ inputs.token }}
+      shell: bash
+      run: python3 -I tools/install_nim.py 2.2.14
     # nim-lang.org has no linux arm64 binary: the same one as in ci.yml (Nim 2.4.0, built by
     # https://github.com/zystem/Nim/tree/arm64-binaries); change both together
     - name: Nim for arm64

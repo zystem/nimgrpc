@@ -30,7 +30,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           extra-packages: protobuf-compiler libprotobuf-dev
       - name: Allow ThreadSanitizer's memory layout (newer kernels randomise too much)
         if: runner.arch == 'X64'
