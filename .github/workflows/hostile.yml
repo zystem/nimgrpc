@@ -34,8 +34,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
-        with:
-          token: ${{ secrets.GITHUB_TOKEN }}
       - name: Hostile client
         id: hostile
         run: tools/hostile.sh 2>&1 | tee hostile.txt; exit "${PIPESTATUS[0]}"

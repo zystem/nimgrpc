@@ -21,7 +21,6 @@ jobs:
           persist-credentials: false
       - uses: ./.github/actions/setup
         with:
-          token: ${{ secrets.GITHUB_TOKEN }}
           extra-packages: heaptrack
       - name: Build the probe with symbols
         run: nim c -d:release --debugger:native -d:useMalloc --hints:off --nimcache:nimcache/prof -o:/tmp/asyncload_prof tools/asyncload.nim

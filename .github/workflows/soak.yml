@@ -55,10 +55,9 @@ jobs:
             -DCMAKE_POSITION_INDEPENDENT_CODE=ON -DCMAKE_INSTALL_PREFIX=/opt/nghttp2
           cmake --build build -j
           sudo cmake --install build
-      - uses: jiro4989/setup-nim-action@08957181dc5baf5f8446497598f798020a03e66a # v2.5.1
-        with:
-          nim-version: 2.2.14
-          repo-token: ${{ secrets.GITHUB_TOKEN }}
+      # Nim from the owner's mirror image (digest in tools/nim-images.txt), not from nim-lang.org
+      - name: Nim 2.2.14
+        run: python3 -I tools/install_nim.py 2.2.14
       - run: nimble install -y --depsOnly
       - name: Build the load probe
         run: |
