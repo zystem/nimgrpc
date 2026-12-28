@@ -145,7 +145,10 @@ of the streams you serve, not from the defaults.
       With a queue of 8 calls as well (`--queue 8 --bytes-mib 1`) the p99 of the unary calls was 20 ms and
       38,697 calls were refused by the queue limit: a queue that is too short refuses short calls too.
 - [ ] **Watch it.** `srv.stats()` has the gauges (`queuedCalls`, `queuedBytes`, `runningStreaming`) and the
-      counters (`refusedQueue`, `refusedBytes`, `shedBytes`, `refusedStreaming`) of these limits; the chronos
+      counters (`refusedQueue`, `refusedBytes`, `shedBytes`, `refusedStreaming`) of these limits and
+      `ignoredFaults` (faults of best-effort work that were dropped on purpose, one count for the process: a
+      reset or a GOAWAY for a connection that is going away; some are normal at each disconnect, a count that
+      jumps without a cause is a lead); the chronos
       server has `refusedStreaming` and `runningStreaming`. Alert on a refusal rate that stays above zero:
       a limit is too low, or clients come in faster than the server takes them. Acceptance for a service:
       a resident size under its ceiling and a unary p99 that holds under a sustained load of long streams,

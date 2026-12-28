@@ -3,7 +3,7 @@
 ## binary metadata and the reserved header names.
 
 import std/[base64, strutils]
-import ./status, ./bytebuf
+import ./status, ./bytebuf, ./faults
 
 const
   defaultMaxMessage* = 4 * 1024 * 1024
@@ -200,7 +200,7 @@ proc fromWire*(headers: openArray[(string, string)]): Metadata =
       var padded = v
       while padded.len mod 4 != 0: padded.add '='
       try: result.add (k, decode(padded))
-      except ValueError: discard     # undecodable binary metadata is dropped
+      except ValueError: noteIgnoredFault()   # undecodable binary metadata is dropped
     else:
       result.add (k, v)
 
