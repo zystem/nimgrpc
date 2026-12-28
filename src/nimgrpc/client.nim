@@ -394,7 +394,7 @@ proc finish(call: var ClientCall) =
     raise newGrpcError(scInternal, "response without grpc-status", call.trailers)
   var code = scUnknown
   try: code = toStatusCode(parseInt(grpcStatus))
-  except ValueError: discard
+  except ValueError: code = scUnknown    # a grpc-status that is not a number: Unknown
   if code != scOk:
     raise newGrpcError(code, grpcMessage, call.trailers)
 

@@ -19,7 +19,7 @@
 ## count is touched from two threads.
 
 import std/[locks, net, tables, deques, os, posix, atomics, options, nativesockets]
-import ./session, ./common, ./tcpopts, ../tls/tls, ../cleanup, ../bytebuf
+import ./session, ./common, ./tcpopts, ../tls/tls, ../cleanup, ../bytebuf, ../faults
 
 export session.Header, session.H2Error, net.Port, tls, common.H2Timeout,
        common.H2StreamClosed, common.Keepalive, common.PingPolicy, common.Limits, common.ClientLimits
@@ -301,6 +301,14 @@ proc queueOutputLocked(c: ptr ConnObj) =
       if not progressed or c.outQBytes >= maxOutQueue: break
   c.wakeAll()     # senders may now be under their buffer limit
 
+proc resetBestEffortLocked(c: ptr ConnObj; id: int32; code: uint32) =
+  ## Queues RST_STREAM for stream `id`. The connection may already be failing; then the reset
+  ## has no one to reach and the fault is only counted.
+  try:
+    c.sess.resetStream(id, code)
+    c.queueOutputLocked()
+  except CatchableError: noteIgnoredFault()
+
 proc removeQueuedLocked(c: ptr ConnObj; id: int32): int =
   ## Takes the jobs of this connection out of the queue, those of stream `id`, or of every
   ## stream when `id` < 0, and gives back their `pending`. Returns how many. Nobody runs a
@@ -383,7 +391,7 @@ proc creditConnLocked(c: ptr ConnObj) =
     let n = min(c.connOwed, maxConnUnread - c.unread)
     c.connOwed -= n
     try: c.sess.consumeConnection(n)
-    except CatchableError: discard
+    except CatchableError: noteIgnoredFault()
 
 proc receivedLocked(c: ptr ConnObj; n: int; kept: bool) =
   ## `n` body bytes have arrived. Flow control is manual. The window of a stream reopens only
@@ -401,7 +409,7 @@ proc takenLocked(c: ptr ConnObj; id: int32; n: int; credited = 0) =
   c.unread -= n
   if not c.closed and n > credited:
     try: c.sess.consumeStream(id, n - credited)
-    except CatchableError: discard
+    except CatchableError: noteIgnoredFault()
   c.creditConnLocked()
   try: c.queueOutputLocked()
   except CatchableError as e: c.failLocked(e.msg)
@@ -427,10 +435,7 @@ proc dispatchLocked(c: ptr ConnObj; id: int32; headers: seq[Header]) =
   if s.limits.maxQueuedCalls > 0 and s.jobs.len - spare >= s.limits.maxQueuedCalls:
     release(s.jobLock)
     discard s.refusedQueue.fetchAdd(1)
-    try:
-      c.sess.resetStream(id, REFUSED_STREAM)   # not started: the client may send it again
-      c.queueOutputLocked()
-    except CatchableError: discard
+    c.resetBestEffortLocked(id, REFUSED_STREAM)   # not started: the client may send it again
     c.dropStreamLocked(id)
     return
   c.streamPtr(id).handled = true
@@ -444,7 +449,7 @@ proc dispatchLocked(c: ptr ConnObj; id: int32; headers: seq[Header]) =
       createThread(w.th, workerLoop, s)
       s.workers.add w
     except ResourceExhaustedError:
-      discard       # the system has no thread to give: the job waits for a worker that exists
+      noteIgnoredFault()   # the system has no thread to give: the job waits for a worker that exists
   signal(s.jobCond)
   release(s.jobLock)
 
@@ -459,7 +464,7 @@ proc heldLocked(c: ptr ConnObj; id: int32; n: int) =
     try:
       c.sess.consumeStream(id, n)
       st.credited += n
-    except CatchableError: discard
+    except CatchableError: noteIgnoredFault()
 
 proc releaseHeldLocked(c: ptr ConnObj) =
   ## The connection window is being held back (`maxConnUnread`): the streams that wait for
@@ -477,10 +482,7 @@ proc shedLocked(c: ptr ConnObj; id: int32): bool =
   if st == nil or st.started: return false
   if st.handled and c.removeQueuedLocked(id) == 0: return false    # taken a moment ago
   discard c.server.shedBytes.fetchAdd(1)
-  try:
-    c.sess.resetStream(id, REFUSED_STREAM)
-    c.queueOutputLocked()
-  except CatchableError: discard
+  c.resetBestEffortLocked(id, REFUSED_STREAM)
   c.dropStreamLocked(id)
   true
 
@@ -509,10 +511,7 @@ proc handleEventsLocked(c: ptr ConnObj) =
         let hb = headerBytes(ev.headers)
         if not s.reserveBytes(hb):
           discard s.refusedBytes.fetchAdd(1)
-          try:     # over the budget of bytes held for calls without a worker: not started
-            c.sess.resetStream(ev.streamId, REFUSED_STREAM)
-            c.queueOutputLocked()
-          except CatchableError: discard
+          c.resetBestEffortLocked(ev.streamId, REFUSED_STREAM)   # over the budget of bytes held for calls without a worker: not started
         else:
           var hold = 0
           if s.whole != nil and not ev.headersEndStream:
@@ -631,7 +630,7 @@ proc readerLoop(c: ptr ConnObj) =
       except CatchableError as e:
         # A connection error: nghttp2 has queued a GOAWAY; send it, then stop.
         try: c.queueOutputLocked()
-        except CatchableError: discard
+        except CatchableError: noteIgnoredFault()
         c.failLocked(e.msg)
       let stop = c.closed
       release(c.lock)
@@ -884,7 +883,7 @@ proc stopThreads(c: Conn) =
       if c.tls != nil and not c.tls.isClosed:
         c.tls.close()                  # close_notify
         c.queueOutputLocked()
-    except CatchableError: discard
+    except CatchableError: noteIgnoredFault()
     c.closed = true
     for st in c.streams.mvalues: st.closed = true
     signal(c.wcond)
@@ -912,10 +911,7 @@ proc timeoutLocked(c: ptr ConnObj; id: int32): ref H2Timeout =
       # deadline yet (gRPC's C core, with a very short one) reports that instead of the right code.
       c.streamPtr(id).timedOut = true
     else:
-      try:
-        c.sess.resetStream(id, CANCEL)
-        c.queueOutputLocked()
-      except CatchableError: discard
+      c.resetBestEffortLocked(id, CANCEL)
       c.streamPtr(id).closed = true
       c.streamPtr(id).errorCode = CANCEL
   newException(H2Timeout, "deadline exceeded on stream " & $id)
@@ -1097,10 +1093,7 @@ proc reset*(st: var ServerStream; errorCode = CANCEL) =
   let c = st.conn
   acquire(c.lock)
   if st.id in c.streams and not c.streamPtr(st.id).closed and not c.closed:
-    try:
-      c.sess.resetStream(st.id, errorCode)
-      c.queueOutputLocked()
-    except CatchableError: discard
+    c.resetBestEffortLocked(st.id, errorCode)
     c.streamPtr(st.id).outEnded = true
   release(c.lock)
 
@@ -1110,18 +1103,12 @@ proc finishHandlerLocked(c: ptr ConnObj; id: int32) =
   if id in c.streams:
     let s = c.streamPtr(id)
     if not s.outEnded and not s.closed and not c.closed:
-      try:
-        c.sess.resetStream(id, INTERNAL_ERROR)
-        c.queueOutputLocked()
-      except CatchableError: discard
+      c.resetBestEffortLocked(id, INTERNAL_ERROR)
     elif s.outEnded and not s.inEnded and not s.closed and not c.closed:
       # The response is complete but the client is still sending (a request refused for its
       # size, say): tell it to stop, as other gRPC servers do. Nobody reads the rest, so the
       # window of the stream stays shut and the client would wait for room until its deadline.
-      try:
-        c.sess.resetStream(id, NO_ERROR)
-        c.queueOutputLocked()
-      except CatchableError: discard
+      c.resetBestEffortLocked(id, NO_ERROR)
     c.dropStreamLocked(id) # a late close event finds nothing and is ignored
   dec c.pending
   c.wakeAll()
@@ -1160,6 +1147,9 @@ type ServerStats* = object
   refusedQueue*: int     ## counter: calls refused, `maxQueuedCalls` were waiting
   refusedBytes*: int     ## counter: calls refused at their first headers, `maxQueuedBytes` was held
   shedBytes*: int        ## counter: waiting calls reset, their data or trailers went past it
+  ignoredFaults*: int    ## counter: faults of best-effort work dropped on purpose (a reset, a
+                         ## window credit or a GOAWAY for a connection that is going away; one
+                         ## counter for the whole process, not for this server alone: `faults.nim`)
 
 proc stats*(s: Server): ServerStats =
   ## Reading it takes a lock for a moment; call it when it is wanted, not for every call.
@@ -1170,6 +1160,7 @@ proc stats*(s: Server): ServerStats =
   result.refusedQueue = s.refusedQueue.load
   result.refusedBytes = s.refusedBytes.load
   result.shedBytes = s.shedBytes.load
+  result.ignoredFaults = faults.ignoredFaults()
 
 proc queueStats*(s: Server): tuple[calls, bytes: int] =
   ## Calls that are waiting for a worker, and the bytes held for all the calls that have none (the
@@ -1203,7 +1194,7 @@ proc simpleTrampoline(st: var ServerStream; userData: pointer)
     let req = st.readRequest()
     st.respond(s.simple(req, s.simpleData))
   except CatchableError:
-    discard          # the stream is gone; the worker resets it if needed
+    noteIgnoredFault()   # the stream is gone; the worker resets it if needed
 
 # ------------------------------------------------------------ server
 
@@ -1407,7 +1398,7 @@ proc acceptLoop(s: ptr ServerObj) {.thread.} =
       var peer = ""
       if s.limits.maxConnectionsPerIp > 0:
         try: peer = client.getPeerAddr()[0]
-        except CatchableError: discard
+        except CatchableError: noteIgnoredFault()
         var same = 0
         for other in s.conns:
           if other.peer == peer: inc same
@@ -1457,7 +1448,7 @@ proc stop*(s: Server; graceMs = 0) =
         try:
           c.sess.shutdownNotice()
           c.queueOutputLocked()
-        except CatchableError: discard
+        except CatchableError: noteIgnoredFault()
         busy = busy or c.streams.len > 0
       release(c.lock)
     # The notice reaches clients that may be opening streams right now; the
@@ -1469,7 +1460,7 @@ proc stop*(s: Server; graceMs = 0) =
         try:
           c.sess.goAway()
           c.queueOutputLocked()
-        except CatchableError: discard
+        except CatchableError: noteIgnoredFault()
       release(c.lock)
     let deadline = nowNs() + graceMs.int64 * 1_000_000
     for c in s.conns:
@@ -1654,10 +1645,7 @@ proc cancel*(st: var ClientStream) =
   let c = st.conn
   acquire(c.lock)
   if st.id in c.streams and not c.streamPtr(st.id).closed and not c.closed:
-    try:
-      c.sess.resetStream(st.id, CANCEL)
-      c.queueOutputLocked()
-    except CatchableError: discard
+    c.resetBestEffortLocked(st.id, CANCEL)
     c.streamPtr(st.id).closed = true
     c.streamPtr(st.id).errorCode = CANCEL
   release(c.lock)
@@ -1671,10 +1659,7 @@ proc release*(st: var ClientStream) =
   if st.id in c.streams:
     let s = c.streamPtr(st.id)
     if not s.closed and not (s.inEnded and s.outEnded) and not c.closed:
-      try:
-        c.sess.resetStream(st.id, CANCEL)
-        c.queueOutputLocked()
-      except CatchableError: discard
+      c.resetBestEffortLocked(st.id, CANCEL)
     c.dropStreamLocked(st.id)
   release(c.lock)
 

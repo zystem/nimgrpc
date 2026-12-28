@@ -15,11 +15,11 @@
 ## not sent to the client. `setErrorHook` gives the operator the real exception.
 
 import std/[tables, strutils, algorithm, atomics]
-import ./status, ./wire, ./h2/blocking, ./compress/gzip, ./tls/peerid
+import ./status, ./wire, ./faults, ./h2/blocking, ./compress/gzip, ./tls/peerid
 export status, blocking.TlsConfig, blocking.tlsClientConfig, blocking.tlsServerConfig,
        blocking.TlsError, blocking.Keepalive, blocking.PingPolicy, blocking.Limits, blocking.CipherOrder,
        blocking.setCipherOrder, blocking.setSessionLifetime, blocking.defaultSessionLifetime,
-       peerid.PeerIdentity
+       peerid.PeerIdentity, faults.ignoredFaults
 
 type
   ServerContext* = object
@@ -251,7 +251,7 @@ proc finishCall(call: var ServerCall; code: StatusCode; msg: string; md: Metadat
     if call.headersSent: call.st[].sendTrailers(hs)
     else: call.st[].sendHeaders(hs, endStream = true)
   except H2Error:
-    discard     # the client is gone; nothing left to tell it
+    noteIgnoredFault()   # the client is gone; nothing left to tell it
 
 # ---------------------------------------------------------------- dispatch
 
