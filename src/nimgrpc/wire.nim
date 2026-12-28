@@ -193,14 +193,27 @@ proc toWire*(md: Metadata): seq[(string, string)] =
     result.add (key, if key.endsWith("-bin"): encode(v).strip(leading = false, chars = {'='})
                      else: v)
 
+proc isBase64Text(s: string): bool =
+  ## True when `decode` of std/base64 cannot raise on `s`: only the characters of the alphabet
+  ## (the standard and the URL-safe one), with `=` only at the end. Checked first because on
+  ## Nim 2.2 a `decode` that raises leaks its result buffer (found by LeakSanitizer in
+  ## tests/tfaults.nim, Nim 2.2.12 and 2.2.14), and bytes of a peer must not leak.
+  var last = s.len
+  while last > 0 and s[last - 1] == '=': dec last
+  for i in 0 ..< last:
+    if s[i] notin {'A'..'Z', 'a'..'z', '0'..'9', '+', '/', '-', '_'}: return false
+  true
+
 proc fromWire*(headers: openArray[(string, string)]): Metadata =
   for (k, v) in headers:
     if k.isReserved: continue
     if k.endsWith("-bin"):
       var padded = v
       while padded.len mod 4 != 0: padded.add '='
-      try: result.add (k, decode(padded))
-      except ValueError: noteIgnoredFault()   # undecodable binary metadata is dropped
+      if padded.isBase64Text:
+        try: result.add (k, decode(padded))
+        except ValueError: noteIgnoredFault()   # undecodable binary metadata is dropped
+      else: noteIgnoredFault()                  # the same, found before `decode` could raise
     else:
       result.add (k, v)
 

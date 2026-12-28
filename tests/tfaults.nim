@@ -23,3 +23,13 @@ suite "ignored faults":
     let before = ignoredFaults()
     noteIgnoredFault()
     check ignoredFaults() == before + 1
+
+  test "every kind of bad -bin text is dropped and counted, a good one is kept":
+    # Each of these used to reach `decode`, which raises on them (and on Nim 2.2 leaks its buffer).
+    for bad in ["!!!!", "AB=D", "AB D", "AB\nD", "A\x00BC", "\xffAAA", "====x"]:
+      let before = ignoredFaults()
+      check fromWire([("x-bin", bad)]).len == 0
+      check ignoredFaults() == before + 1
+    check fromWire([("x-bin", "")]).len == 1          # an empty value is an empty value
+    check fromWire([("x-bin", "-_-_")]).len == 1      # the URL-safe alphabet is read too
+    check fromWire([("x-bin", "AQ")])[0][1] == "\x01"  # without the padding
