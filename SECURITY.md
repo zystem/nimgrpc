@@ -25,7 +25,7 @@ The threat model is in [docs/threat-model.md](docs/threat-model.md), the policie
 
 ## Verifying a release
 
-Release tags are signed with the maintainer's SSH key (`git tag -s`), from the first release made after 0.2.0; the tags `v0.0.1` to `v0.2.0` are not signed. The library is distributed as source: a tag is the release, and there is no binary to sign. The public key is in [docs/allowed_signers](docs/allowed_signers) (key type ed25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`) and in the maintainer's GitHub account (Settings → SSH and GPG keys, as a signing key), so GitHub shows "Verified" on the tag. To check one yourself:
+Release tags are signed with the maintainer's SSH key (`git tag -s`), from the first release made after 0.2.0; the tags `v0.0.1` to `v0.2.0` are not signed. The library is distributed as source: a tag is the release, and there is no binary to sign. The public key is in [docs/allowed_signers](docs/allowed_signers) (key type ed25519, fingerprint `SHA256:lW4afK66UsIcTD4xXiwz2vutEsLvEYqYk+pTx+MuPHo`), together with the key of the backup maintainer (ed25519, fingerprint `SHA256:CJ6sDaGpNVxXxgfEprcfe2dzmDGtEaJmmhc2vsnVSgU`, added on 2026-12-28; no tag has been signed with it yet, so `git tag -v` with it has not been run), and in the maintainer's GitHub account (Settings → SSH and GPG keys, as a signing key), so GitHub shows "Verified" on the tag. To check one yourself:
 
 ```
 git clone https://github.com/zystem/nimgrpc && cd nimgrpc
