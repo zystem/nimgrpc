@@ -3,7 +3,7 @@ name: Fuzz
 # The parsers that face the network (gRPC framing, gzip, Protobuf, the HTTP/2 session), under
 # AddressSanitizer, by hand only: tools/fuzz.nim, a mutation fuzzer, and tools/libfuzz.nim, a
 # coverage-guided one (libFuzzer) whose corpus is kept between runs in the cache. The regular
-# long run is tools/fuzz.py on Buildbot (docs/fuzzing.md), weekly; there is no schedule here, so
+# long run is tools/fuzz.py on CiNim (docs/fuzzing.md), weekly; there is no schedule here, so
 # that the run is in one place only. A finding uploads the input that was running.
 on:
   workflow_dispatch:
