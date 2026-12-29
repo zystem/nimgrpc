@@ -1,0 +1,24 @@
+name: nim-analyzer
+
+# nim-analyzer, the owner's static analyser of Nim code, on the two programs of the repository
+# (src/nimgrpc.nim and src/protoc_gen_nim.nim). The shared workflow of zystem/ci, called by commit
+# hash, runs it: SARIF goes to code scanning, the JUnit XML and the SARIF are kept as the artifact
+# `nim-analyzer`. A finding is mended in the code; no rule, file or level is switched off.
+# tools/analyzer_deps.py puts the two packages that nimgrpc.nimble pins to a commit into place.
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  nim-analyzer:
+    permissions:
+      contents: read
+      security-events: write
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@3a8d3bd4747eab42f1785230e85e97cf49d3f1ce # v0.1.4
+    with:
+      project: src/nimgrpc.nim src/protoc_gen_nim.nim
+      deps-script: tools/analyzer_deps.py
