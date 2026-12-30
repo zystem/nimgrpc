@@ -18,7 +18,7 @@ jobs:
     permissions:
       contents: read
       security-events: write
-    uses: zystem/ci/.github/workflows/nim-analyzer.yml@3a8d3bd4747eab42f1785230e85e97cf49d3f1ce # v0.1.4
+    uses: zystem/ci/.github/workflows/nim-analyzer.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
     with:
       project: src/nimgrpc.nim src/protoc_gen_nim.nim
       deps-script: tools/analyzer_deps.py
