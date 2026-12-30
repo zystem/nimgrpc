@@ -25,7 +25,7 @@ concurrency:
 
 jobs:
   fuzz:
-    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@3a8d3bd4747eab42f1785230e85e97cf49d3f1ce # v0.1.4
+    uses: zystem/ci/.github/workflows/fuzz-pr-libfuzzer.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
     with:
       seconds: 300
       dockerfile: tools/fuzz-image/Dockerfile
