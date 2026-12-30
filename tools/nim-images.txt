@@ -1,7 +1,8 @@
 # Nim for CI: the version and the digest of its image in the owner's mirror
 # ghcr.io/zystem/nim-upstream (zystem/nim-pkg; a copy of the official nimlang/nim image).
-# Read by tools/install_nim.py. A digest is added here by hand with its version: check it
-# against `docker buildx imagetools inspect ghcr.io/zystem/nim-upstream:VERSION`.
+# Read by tools/install_nim.py. Renovate (renovate.json) moves the digest of a version that is
+# listed here; a new version is added by hand with its digest: check it against
+# `docker buildx imagetools inspect ghcr.io/zystem/nim-upstream:VERSION`.
 2.2.12 sha256:d72bbc001a4d738ebf1508d3492680a050da806c54cf0396e05fe11ba950fb41
 2.2.14 sha256:062936cd81a5c146d9044f9dbe64b4df5da7e607ce01d49ffb66a5f9da1472ac
 2.4.0 sha256:90010b41fe07ef09c9f489062cf04e5b7cbbeeafb03d90058588deab46f2798c
