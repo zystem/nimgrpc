@@ -126,6 +126,7 @@ Never a suppression, a lower timeout or `-detect_leaks=0` to make a run green.
 | Run | When | Targets | Result |
 |---|---|---|---|
 | `.github/workflows/fuzz-pr.yml` (the shared workflow `fuzz-pr-libfuzzer.yml` of zystem/ci, running `tools/fuzz.py` in the image of `tools/fuzz-image/Dockerfile`) | every pull request that touches `src/`, the fuzz tools or the corpus | every target, 300 s divided among them, seeds from `fuzz/corpus/` | JUnit XML, corpus and crashes as the artifact `fuzz-pr`; the job fails on a finding, on a target that measured less than 90 % of its time, or on a missing result file |
+| `.github/workflows/cflite_pr.yml` (ClusterFuzzLite, build in `.clusterfuzzlite/`) | every pull request that touches `src/`, the fuzz tools or `.clusterfuzzlite/` | every target, 300 s with address and 300 s with undefined sanitizer, over the changed code | a finding fails the run; this is also the fuzzing that OpenSSF Scorecard recognises (the `Fuzzing` check) |
 | `.github/workflows/fuzz.yml` | by hand only (no schedule since 2026-12-22) | every target, 300 s each | JUnit XML and the log as artifacts; on a finding the input as an artifact |
 | `tools/fuzz.py` on CiNim | weekly, 3600 s | every target, the time divided equally | JUnit XML, the corpus (kept between runs) and the crashes as the artifacts of the run |
 | `tests/tfuzzcorpus.nim` | every test run | the committed corpus | the test fails |
