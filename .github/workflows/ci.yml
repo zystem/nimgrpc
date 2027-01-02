@@ -12,9 +12,6 @@ permissions:
 env:
   NGHTTP2_VERSION: 1.71.0
   NGHTTP2_SHA256: c0f55121d88650e4b9227aec28cebaf664d2417ca60fe70be0f8d38829f52116
-  # nim-lang.org has no linux arm64 binary: this one is built once from the release source by
-  # https://github.com/zystem/Nim/tree/arm64-binaries (Nim 2.4.0, the only version of the arm64 job)
-  NIM_ARM64_SHA256: 1524ab802ab20ff5abd812af3e7aa2d0541426c3c1b0e91001ee37125308082f
 
 jobs:
   test:
@@ -27,22 +24,21 @@ jobs:
       matrix:
         mode: [plain, asan, coverage]
         # the oldest Nim that nimgrpc.nimble allows, the last 2.2 and the current stable one
-        nim: ["2.2.12", "2.2.14", "2.4.0"]
+        nim: ["2.2.12", "2.2.14", "2.4.2"]
         runner: [ubuntu-latest]
         include:
           # arm64: the other CPU the library is likely to meet; BearSSL picks other code there.
-          # Its compiler is the binary of NIM_ARM64_SHA256 above.
           - mode: plain
-            nim: "2.4.0"
+            nim: "2.4.2"
             runner: ubuntu-24.04-arm
           - mode: asan
-            nim: "2.4.0"
+            nim: "2.4.2"
             runner: ubuntu-24.04-arm
         exclude:
           - mode: coverage          # one Nim version is enough for the coverage figure
             nim: "2.2.14"
           - mode: coverage
-            nim: "2.4.0"
+            nim: "2.4.2"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
@@ -69,27 +65,15 @@ jobs:
           sudo cmake --install build
       # Nim from the owner's mirror image (digest in tools/nim-images.txt), not from nim-lang.org
       - name: Nim ${{ matrix.nim }}
-        if: runner.arch != 'ARM64'
         env:
           NIM_VERSION: ${{ matrix.nim }}
         run: python3 -I tools/install_nim.py "$NIM_VERSION"
-      - name: Nim for arm64
-        if: runner.arch == 'ARM64'
-        env:
-          NIM_VERSION: ${{ matrix.nim }}
-        run: |
-          file="nim-${NIM_VERSION}-linux_arm64.tar.xz"
-          cd "$RUNNER_TEMP"
-          curl -fsSLO "https://github.com/zystem/Nim/releases/download/arm64-nim-${NIM_VERSION}/${file}"
-          echo "${NIM_ARM64_SHA256}  ${file}" | sha256sum -c -
-          tar -xJf "$file"
-          echo "$RUNNER_TEMP/nim-${NIM_VERSION}/bin" >> "$GITHUB_PATH"
       - run: nimble install -y --depsOnly
       - name: Style and warnings (nimble lint)
         if: matrix.mode == 'plain'
         run: nimble lint
       - name: Size of the stripped example (docs/static-build.md)
-        if: matrix.mode == 'plain' && matrix.nim == '2.4.0'
+        if: matrix.mode == 'plain' && matrix.nim == '2.4.2'
         run: |
           nim c -d:release --opt:size --passL:-s --hints:off -p:src -p:tests/gen \
             -o:/tmp/static_client examples/static_client.nim
