@@ -19,7 +19,7 @@ the second number and a fix the third ([releasing.md](releasing.md)).
 
 | Part | Required | Run with | Notes |
 |---|---|---|---|
-| Nim | 2.2.12 ✔ or later | 2.2.12, 2.2.14, 2.4.0 ✔ in CI on every pull request | `--mm:orc`; [nim-compiler-notes.md](nim-compiler-notes.md) for 2.2.12 and 2.2.14 |
+| Nim | 2.2.12 ✔ or later | 2.2.12, 2.2.14, 2.4.2 ✔ in CI on every pull request | `--mm:orc`; [nim-compiler-notes.md](nim-compiler-notes.md) for 2.2.12 and 2.2.14 |
 | nghttp2 | 1.61.0 ✔ or later (an older header fails the build) | 1.71.0 ✔ in CI | linked statically; 1.68.1 or later has the fix of CVE-2026-27135 |
 | bearssl (nimble) | the fork [zystem/nim-bearssl](https://github.com/zystem/nim-bearssl), commit `ce8ff94` ✔ (0.3.1.4) | `ce8ff94` | BearSSL itself is compiled from the package's source: the fork [zystem/BearSSL](https://github.com/zystem/BearSSL) with TLS 1.3 (release `v0.6.1-tls13.4`); chronos takes the same package; bearssl_tls 0.1.3 pins the same commit |
 | chronos (nimble) | 4.0.4 ✔ or later | 4.4.1 | only for the chronos API |
@@ -36,7 +36,7 @@ the newest. bearssl is pinned to one commit.
 |---|---|
 | Linux x86-64, glibc | run: CI (GitHub's `ubuntu-latest`) on every pull request; Linux Mint 22.3, kernel 6.8, on 2026-11-15 |
 | Linux x86-64, musl, static | run by hand, client only ([static-build.md](static-build.md)) |
-| Linux on arm64 | the test suite in CI on every pull request (Ubuntu 24.04, Nim 2.4.0; nim-lang.org has no arm64 binary, CI uses [one built from the release source](https://github.com/zystem/Nim/releases/tag/arm64-nim-2.4.0)); AddressSanitizer on every pull request (built with clang 18), ThreadSanitizer every night (run once by hand on 2026-12-05, revision cb44f89: 385 tests passed, 1 skipped, no report); the soak and the benchmarks: not run |
+| Linux on arm64 | the test suite in CI on every pull request (Ubuntu 24.04, Nim 2.4.2 from the arm64 entry of the owner's mirror image); AddressSanitizer on every pull request (built with clang 18), ThreadSanitizer every night (run once by hand on 2026-12-05, revision cb44f89: 385 tests passed, 1 skipped, no report); the soak and the benchmarks: not run |
 | Linux on other CPUs | not run |
 | macOS, the BSDs | not run |
 | Windows | not run; the blocking adapter uses POSIX calls |
