@@ -14,7 +14,7 @@ jobs:
   release:
     permissions:
       contents: write
-    uses: zystem/ci/.github/workflows/release-library.yml@5a16653eef6f69ffbe54e34341fe89508c799501 # v0.1.6
+    uses: zystem/ci/.github/workflows/release-library.yml@f53a79c4391be8d4f250116169c70baaedef79d9 # v0.1.9
     with:
       allowed-signers: docs/allowed_signers
       notes: changelog
