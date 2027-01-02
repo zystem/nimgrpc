@@ -1,7 +1,7 @@
 # The build image of ClusterFuzzLite (.github/workflows/cflite_pr.yml): the OSS-Fuzz base builder
 # (clang, libFuzzer), Nim copied from the owner's mirror of the official image (the digest is the
 # pin), and what the library links. The logic is in build.py.
-FROM ghcr.io/zystem/nim-upstream:2.4.0@sha256:90010b41fe07ef09c9f489062cf04e5b7cbbeeafb03d90058588deab46f2798c AS nim
+FROM ghcr.io/zystem/nim-upstream:2.4.4@sha256:b1a122dab489df93c0d16aaf3875933f756f8241e3e4932296d7727b26b0a127 AS nim
 
 FROM gcr.io/oss-fuzz-base/base-builder@sha256:5c9ca0aedf9137c79c36219a47904393c3a0dcfd9ac3ae0d6cefd47a69ce482b
 COPY --from=nim /opt/nim /opt/nim
